@@ -1,0 +1,29 @@
+[gd_scene load_steps=6 format=3 uid="uid://d1mfemw434yx8"]
+
+[ext_resource type="PackedScene" uid="uid://g8yq4aytuh8q" path="res://assets/models/Objects/chest/Key.glb" id="1_i3lah"]
+[ext_resource type="Script" uid="uid://vvibo0vn5xaj" path="res://scripts/interactables/key.gd" id="2_gjocp"]
+[ext_resource type="Script" uid="uid://ylb7xve5ur75" path="res://scripts/interactables/interactable.gd" id="3_ca1eh"]
+
+[sub_resource type="SphereShape3D" id="SphereShape3D_4qd4f"]
+
+[sub_resource type="SphereShape3D" id="SphereShape3D_5t0b7"]
+radius = 1.5
+
+[node name="Key" instance=ExtResource("1_i3lah")]
+script = ExtResource("2_gjocp")
+
+[node name="StaticBody3D" type="StaticBody3D" parent="." index="1"]
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="StaticBody3D" index="0"]
+shape = SubResource("SphereShape3D_4qd4f")
+
+[node name="Interactable" type="Node3D" parent="." index="2"]
+script = ExtResource("3_ca1eh")
+
+[node name="DetectionArea" type="Area3D" parent="Interactable" index="0"]
+collision_layer = 2
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Interactable/DetectionArea" index="0"]
+shape = SubResource("SphereShape3D_5t0b7")
+
+[node name="IconPoint" type="Node3D" parent="Interactable" index="1"]

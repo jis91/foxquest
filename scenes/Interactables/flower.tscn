@@ -1,0 +1,24 @@
+[gd_scene load_steps=5 format=3 uid="uid://drhahrkc287b"]
+
+[ext_resource type="Script" uid="uid://bshkxq5wbo46b" path="res://scripts/interactables/flower.gd" id="1_511j0"]
+[ext_resource type="PackedScene" uid="uid://bgi8tqwe2vqh4" path="res://assets/models/Objects/Shrooms/Flower.glb" id="2_r72as"]
+[ext_resource type="Script" uid="uid://ylb7xve5ur75" path="res://scripts/interactables/interactable.gd" id="3_cd1mw"]
+
+[sub_resource type="SphereShape3D" id="SphereShape3D_h22mm"]
+radius = 1.5
+
+[node name="Flower" type="Node3D"]
+script = ExtResource("1_511j0")
+
+[node name="Mesh" parent="." instance=ExtResource("2_r72as")]
+transform = Transform3D(0.5, 0, 0, 0, 0.5, 0, 0, 0, 0.5, 0, 0, 0)
+
+[node name="Interactable" type="Node3D" parent="."]
+script = ExtResource("3_cd1mw")
+
+[node name="DetectionArea" type="Area3D" parent="Interactable"]
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Interactable/DetectionArea"]
+shape = SubResource("SphereShape3D_h22mm")
+
+[node name="IconPoint" type="Node3D" parent="Interactable"]

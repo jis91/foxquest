@@ -1,0 +1,44 @@
+[gd_scene load_steps=9 format=3 uid="uid://by7kolf1fccat"]
+
+[ext_resource type="Script" uid="uid://dcpckoofd4h2i" path="res://scripts/interactables/champignon.gd" id="1_sufu6"]
+[ext_resource type="PackedScene" uid="uid://bhater050cbik" path="res://assets/models/Objects/Shrooms/Bolet.glb" id="2_r8kw5"]
+[ext_resource type="PackedScene" uid="uid://ctj4arm3g34f3" path="res://assets/models/Objects/Shrooms/Mushnub.glb" id="3_kvycl"]
+[ext_resource type="PackedScene" uid="uid://d3xml1p8grbsm" path="res://assets/models/Objects/Shrooms/Mushroom.glb" id="4_igihx"]
+[ext_resource type="PackedScene" uid="uid://cs46skie05b02" path="res://assets/models/Objects/Shrooms/Shroooms.glb" id="5_lb5tr"]
+[ext_resource type="Script" uid="uid://ylb7xve5ur75" path="res://scripts/interactables/interactable.gd" id="6_srvxu"]
+
+[sub_resource type="SphereShape3D" id="SphereShape3D_kaqjn"]
+radius = 1.5
+
+[sub_resource type="SphereShape3D" id="SphereShape3D_sufu6"]
+
+[node name="Champignon" type="Node3D"]
+script = ExtResource("1_sufu6")
+
+[node name="Mesh0" parent="." instance=ExtResource("2_r8kw5")]
+transform = Transform3D(0.5, 0, 0, 0, 0.5, 0, 0, 0, 0.5, 0, 0, 0)
+
+[node name="Mesh1" parent="." instance=ExtResource("3_kvycl")]
+transform = Transform3D(0.4, 0, 0, 0, 0.4, 0, 0, 0, 0.4, 0, 0, 0)
+
+[node name="Mesh2" parent="." instance=ExtResource("4_igihx")]
+transform = Transform3D(0.1, 0, 0, 0, 0.1, 0, 0, 0, 0.1, 0, 0, 0)
+
+[node name="Mesh3" parent="." instance=ExtResource("5_lb5tr")]
+transform = Transform3D(0.2, 0, 0, 0, 0.2, 0, 0, 0, 0.2, 0, 0, 0)
+
+[node name="Interactable" type="Node3D" parent="."]
+script = ExtResource("6_srvxu")
+
+[node name="DetectionArea" type="Area3D" parent="Interactable"]
+collision_layer = 2
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Interactable/DetectionArea"]
+shape = SubResource("SphereShape3D_kaqjn")
+
+[node name="IconPoint" type="Node3D" parent="Interactable"]
+
+[node name="StaticBody3D" type="StaticBody3D" parent="."]
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="StaticBody3D"]
+shape = SubResource("SphereShape3D_sufu6")

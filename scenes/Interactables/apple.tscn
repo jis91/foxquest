@@ -1,0 +1,40 @@
+[gd_scene load_steps=6 format=3 uid="uid://c6xd077i5pva2"]
+
+[ext_resource type="PackedScene" uid="uid://dh80fmala8kxh" path="res://assets/models/Objects/Fruits/Apple.glb" id="1_whgpf"]
+[ext_resource type="Script" uid="uid://dxb1q17re3yca" path="res://scripts/interactables/fruit.gd" id="2_xniv1"]
+[ext_resource type="Script" uid="uid://ylb7xve5ur75" path="res://scripts/interactables/interactable.gd" id="3_aq6lu"]
+
+[sub_resource type="SphereShape3D" id="SphereShape3D_3dmh2"]
+radius = 1.5
+
+[sub_resource type="SphereShape3D" id="SphereShape3D_u7b7d"]
+
+[node name="Apple" instance=ExtResource("1_whgpf")]
+script = ExtResource("2_xniv1")
+
+[node name="Interactable" type="StaticBody3D" parent="." index="0"]
+script = ExtResource("3_aq6lu")
+interaction_label = "Manger"
+mesh_path = NodePath("MeshInstance3D")
+show_highlight = false
+show_icon = false
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="Interactable" index="0"]
+skeleton = NodePath("../..")
+
+[node name="DetectionArea" type="Area3D" parent="Interactable" index="1"]
+collision_layer = 2
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Interactable/DetectionArea" index="0"]
+shape = SubResource("SphereShape3D_3dmh2")
+
+[node name="IconPoint" type="Node3D" parent="Interactable" index="2"]
+transform = Transform3D(10, 0, 0, 0, 10, 0, 0, 0, 10, 0, 18, 0)
+
+[node name="Cube_026_Cube" parent="." index="1"]
+transform = Transform3D(0.07, 0, 0, 0, 0.07, 0, 0, 0, 0.07, 0, 0, 0)
+
+[node name="StaticBody3D" type="StaticBody3D" parent="." index="2"]
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="StaticBody3D" index="0"]
+shape = SubResource("SphereShape3D_u7b7d")

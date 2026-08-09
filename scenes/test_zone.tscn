@@ -1,0 +1,184 @@
+[gd_scene load_steps=26 format=3 uid="uid://db0t638ang7ff"]
+
+[ext_resource type="PackedScene" uid="uid://dyy10edtouuxp" path="res://scenes/fox.tscn" id="2_n4c2o"]
+[ext_resource type="PackedScene" uid="uid://ct13orsgkiumf" path="res://scenes/pause_menu.tscn" id="3_6afby"]
+[ext_resource type="PackedScene" uid="uid://c6xd077i5pva2" path="res://scenes/Interactables/apple.tscn" id="4_b64eh"]
+[ext_resource type="PackedScene" uid="uid://qkraxrqnc677" path="res://scenes/Interactables/coffre.tscn" id="5_pp1aq"]
+[ext_resource type="PackedScene" uid="uid://efqa21sxy2nu" path="res://scenes/Interactables/lemon.tscn" id="6_m86cr"]
+[ext_resource type="PackedScene" uid="uid://dfbc54eyms41d" path="res://scenes/Interactables/tomato.tscn" id="7_vy3mc"]
+[ext_resource type="PackedScene" uid="uid://beavuxgov6fe4" path="res://scenes/Interactables/avocado.tscn" id="8_hsuob"]
+[ext_resource type="PackedScene" uid="uid://b1m0qawhd8foy" path="res://scenes/Interactables/banana.tscn" id="8_ntdbd"]
+[ext_resource type="PackedScene" uid="uid://cory4oqcaqvge" path="res://scenes/Interactables/grapes.tscn" id="9_ntdbd"]
+[ext_resource type="PackedScene" uid="uid://by7kolf1fccat" path="res://scenes/Interactables/champignon.tscn" id="10_p7d8n"]
+[ext_resource type="PackedScene" uid="uid://d1mfemw434yx8" path="res://scenes/Interactables/key.tscn" id="11_nbo5w"]
+[ext_resource type="Script" uid="uid://cwklwee8u1t4x" path="res://scripts/system/health_bar.gd" id="12_8162f"]
+[ext_resource type="Texture2D" uid="uid://dyhcwj5ahsoiq" path="res://assets/models/UI/heart_full.png" id="13_oxk3o"]
+[ext_resource type="Texture2D" uid="uid://p7rcc84vr7m0" path="res://assets/models/UI/heart_half.png" id="14_l3uou"]
+[ext_resource type="Texture2D" uid="uid://befj6lom1t441" path="res://assets/models/UI/heart_empty.png" id="15_b2dmp"]
+[ext_resource type="PackedScene" uid="uid://cgfqx3loni4ve" path="res://scenes/game_over.tscn" id="16_oxk3o"]
+
+[sub_resource type="BoxMesh" id="BoxMesh_i2pjl"]
+size = Vector3(100, 0.4, 100)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_n4c2o"]
+shading_mode = 2
+albedo_color = Color(0.30980393, 0.47843137, 0.18431373, 1)
+roughness = 0.9
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_6afby"]
+size = Vector3(100, 0.4, 100)
+
+[sub_resource type="ProceduralSkyMaterial" id="ProceduralSkyMaterial_i2pjl"]
+sky_top_color = Color(0.9426372, 0.3183781, 0.6261948, 1)
+sky_horizon_color = Color(0.9306594, 0.84251696, 0.7767295, 1)
+ground_bottom_color = Color(0.34228814, 0.2945951, 0.24099553, 1)
+ground_horizon_color = Color(0.38039216, 0.30980393, 0.24705882, 1)
+
+[sub_resource type="Sky" id="Sky_n4c2o"]
+sky_material = SubResource("ProceduralSkyMaterial_i2pjl")
+
+[sub_resource type="Environment" id="Environment_6afby"]
+background_mode = 2
+sky = SubResource("Sky_n4c2o")
+
+[sub_resource type="BoxMesh" id="BoxMesh_n4c2o"]
+size = Vector3(4, 0.4, 4)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_6afby"]
+albedo_color = Color(0.41960785, 0.2901961, 0.11764706, 1)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_b64eh"]
+size = Vector3(4, 0.4, 4)
+
+[node name="TestZone" type="Node3D"]
+
+[node name="Fox" parent="." groups=["player"] instance=ExtResource("2_n4c2o")]
+transform = Transform3D(0.8, 0, 0, 0, 0.8, 0, 0, 0, 0.8, 0, 1, 0)
+health_path = NodePath("Health")
+
+[node name="Sol" type="StaticBody3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.2, 0)
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="Sol"]
+mesh = SubResource("BoxMesh_i2pjl")
+surface_material_override/0 = SubResource("StandardMaterial3D_n4c2o")
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Sol"]
+shape = SubResource("BoxShape3D_6afby")
+
+[node name="Key" parent="Sol" instance=ExtResource("11_nbo5w")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -10.32406, 0.88933104, 3.3546371)
+
+[node name="Soleil" type="DirectionalLight3D" parent="."]
+transform = Transform3D(0.8660254, -0.35355338, 0.35355338, 0, 0.70710677, 0.70710677, -0.5, -0.6123724, 0.6123724, 0, 0, 0)
+light_color = Color(1, 0.9137255, 0.78431374, 1)
+light_energy = 1.4
+shadow_enabled = true
+
+[node name="Ciel" type="WorldEnvironment" parent="."]
+environment = SubResource("Environment_6afby")
+
+[node name="Plateforme" type="StaticBody3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -5, 1, -4)
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="Plateforme"]
+mesh = SubResource("BoxMesh_n4c2o")
+surface_material_override/0 = SubResource("StandardMaterial3D_6afby")
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Plateforme"]
+shape = SubResource("BoxShape3D_b64eh")
+
+[node name="Plateforme2" type="StaticBody3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -5, 2, -8)
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="Plateforme2"]
+mesh = SubResource("BoxMesh_n4c2o")
+surface_material_override/0 = SubResource("StandardMaterial3D_6afby")
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Plateforme2"]
+shape = SubResource("BoxShape3D_b64eh")
+
+[node name="Plateforme3" type="StaticBody3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -5, 3, -12)
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="Plateforme3"]
+mesh = SubResource("BoxMesh_n4c2o")
+surface_material_override/0 = SubResource("StandardMaterial3D_6afby")
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Plateforme3"]
+shape = SubResource("BoxShape3D_b64eh")
+
+[node name="PauseMenu" parent="." instance=ExtResource("3_6afby")]
+
+[node name="Apple" parent="." instance=ExtResource("4_b64eh")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -11.5239315, -1.937151e-07, 8.029055)
+heal_amount = 1
+
+[node name="Avocado" parent="." instance=ExtResource("8_hsuob")]
+transform = Transform3D(1, 0, 0, 0, -4.371139e-08, 1, 0, -1, -4.371139e-08, -9.225332, 0.12843399, 14.995456)
+heal_amount = 1
+
+[node name="Banana" parent="." instance=ExtResource("8_ntdbd")]
+transform = Transform3D(1, 0, 0, 0, -4.371139e-08, 1, 0, -1, -4.371139e-08, -17.883833, 0.15617809, 14.738649)
+
+[node name="Coffre" parent="." instance=ExtResource("5_pp1aq")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.18241549, -1.937151e-07, 8.303344)
+
+[node name="Grapes" parent="." instance=ExtResource("9_ntdbd")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -24.07241, -1.937151e-07, 4.4729233)
+heal_amount = 1
+
+[node name="Lemon" parent="." instance=ExtResource("6_m86cr")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2.812037, 0.36758655, 14.443619)
+heal_amount = 1
+
+[node name="Tomato" parent="." instance=ExtResource("7_vy3mc")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -19.456518, 0.19999981, -15.940224)
+heal_amount = 1
+
+[node name="Champignon" parent="." instance=ExtResource("10_p7d8n")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -28.101233, 0.3363366, 12.216136)
+mushroom_index = 3
+
+[node name="Key" parent="." instance=ExtResource("11_nbo5w")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6.668564, 0.68933105, 10.520074)
+
+[node name="UI" type="CanvasLayer" parent="."]
+
+[node name="HealthBar" type="Control" parent="UI"]
+layout_mode = 3
+anchors_preset = 0
+offset_right = 40.0
+offset_bottom = 40.0
+script = ExtResource("12_8162f")
+heart_full = ExtResource("13_oxk3o")
+heart_half = ExtResource("14_l3uou")
+heart_empty = ExtResource("15_b2dmp")
+heart_size = 60
+heart_spacing = 8
+target_path = NodePath("../../Fox")
+
+[node name="HBoxContainer" type="HBoxContainer" parent="UI/HealthBar"]
+layout_mode = 0
+offset_right = 40.0
+offset_bottom = 40.0
+
+[node name="Champignon2" parent="." instance=ExtResource("10_p7d8n")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -22.076145, 0.3363366, 17.029476)
+mushroom_index = 3
+
+[node name="Champignon3" parent="." instance=ExtResource("10_p7d8n")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -20.761406, 0.3363366, 9.462287)
+mushroom_index = 2
+damage_amount = 2
+
+[node name="Champignon4" parent="." instance=ExtResource("10_p7d8n")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -13.180988, 0.3363366, 18.792513)
+mushroom_index = 1
+damage_amount = 2
+
+[node name="GameOver" parent="." instance=ExtResource("16_oxk3o")]
+
+[connection signal="death_finished" from="Fox" to="GameOver" method="on_player_death"]
+
+[editable path="Fox"]

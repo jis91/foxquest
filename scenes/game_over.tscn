@@ -1,0 +1,56 @@
+[gd_scene load_steps=2 format=3 uid="uid://cgfqx3loni4ve"]
+
+[ext_resource type="Script" uid="uid://chg8axm2quuyl" path="res://scripts/system/game_over.gd" id="1_y26ei"]
+
+[node name="GameOver" type="CanvasLayer"]
+script = ExtResource("1_y26ei")
+
+[node name="Fade" type="ColorRect" parent="."]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0, 0, 0, 1)
+
+[node name="Panel" type="Control" parent="Fade"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="VBoxContainer" type="VBoxContainer" parent="Fade/Panel"]
+layout_mode = 1
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -20.0
+offset_top = -20.0
+offset_right = 20.0
+offset_bottom = 20.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="Title" type="Label" parent="Fade/Panel/VBoxContainer"]
+layout_mode = 2
+text = "Game Over"
+
+[node name="RestartButton" type="Button" parent="Fade/Panel/VBoxContainer"]
+layout_mode = 2
+text = "Recommencer"
+
+[node name="MenuButton" type="Button" parent="Fade/Panel/VBoxContainer"]
+layout_mode = 2
+text = "Menu Principal"
+
+[node name="QuitButton" type="Button" parent="Fade/Panel/VBoxContainer"]
+layout_mode = 2
+text = "Quitter"
+
+[connection signal="pressed" from="Fade/Panel/VBoxContainer/RestartButton" to="." method="_on_restart_pressed"]
+[connection signal="pressed" from="Fade/Panel/VBoxContainer/MenuButton" to="." method="_on_menu_pressed"]
+[connection signal="pressed" from="Fade/Panel/VBoxContainer/QuitButton" to="." method="_on_quit_pressed"]

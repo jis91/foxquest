@@ -1,0 +1,78 @@
+[gd_scene load_steps=9 format=3 uid="uid://qkraxrqnc677"]
+
+[ext_resource type="PackedScene" uid="uid://ckpj42tn2f3gq" path="res://assets/models/Objects/chest/Low_Poly_Chest [2.0] GLTF.glb" id="1_unsmk"]
+[ext_resource type="Script" uid="uid://8oqwvyjflfo" path="res://scripts/interactables/coffre.gd" id="2_m0kht"]
+[ext_resource type="Script" uid="uid://ylb7xve5ur75" path="res://scripts/interactables/interactable.gd" id="3_aiuwj"]
+
+[sub_resource type="Animation" id="Animation_qqvds"]
+resource_name = "Open"
+length = 0.66667
+tracks/0/type = "value"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath("Armature/Bone/Bone_001:rotation")
+tracks/0/interp = 1
+tracks/0/loop_wrap = true
+tracks/0/keys = {
+"times": PackedFloat32Array(0, 0.66667),
+"transitions": PackedFloat32Array(1, 1),
+"update": 0,
+"values": [Vector3(1.5707964, 0, 0), Vector3(0, 0, 0)]
+}
+
+[sub_resource type="Animation" id="Animation_015it"]
+length = 0.001
+tracks/0/type = "value"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath("Armature/Bone/Bone_001:rotation")
+tracks/0/interp = 1
+tracks/0/loop_wrap = true
+tracks/0/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [Vector3(1.5707964, 0, 0)]
+}
+
+[sub_resource type="AnimationLibrary" id="AnimationLibrary_h16yl"]
+_data = {
+&"Open": SubResource("Animation_qqvds"),
+&"RESET": SubResource("Animation_015it")
+}
+
+[sub_resource type="SphereShape3D" id="SphereShape3D_gkrhc"]
+radius = 1.5
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_u23f2"]
+
+[node name="Coffre" instance=ExtResource("1_unsmk")]
+script = ExtResource("2_m0kht")
+
+[node name="Bone_001" parent="Armature/Bone" index="0"]
+transform = Transform3D(1, 0, 0, 0, -4.3711385e-08, -0.9999999, 0, 0.9999999, -4.3711385e-08, -7.450581e-09, 0.5455733, -0.4160885)
+
+[node name="AnimationPlayer" type="AnimationPlayer" parent="." index="1"]
+libraries = {
+&"": SubResource("AnimationLibrary_h16yl")
+}
+
+[node name="Interactable" type="Node3D" parent="." index="2"]
+script = ExtResource("3_aiuwj")
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="Interactable" index="0"]
+
+[node name="DetectionArea" type="Area3D" parent="Interactable" index="1"]
+collision_layer = 2
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Interactable/DetectionArea" index="0"]
+shape = SubResource("SphereShape3D_gkrhc")
+
+[node name="IconPoint" type="Node3D" parent="Interactable" index="2"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2, 0)
+
+[node name="StaticBody3D" type="StaticBody3D" parent="." index="3"]
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="StaticBody3D" index="0"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.45793372, 0)
+shape = SubResource("BoxShape3D_u23f2")

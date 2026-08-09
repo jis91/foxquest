@@ -1,0 +1,42 @@
+[gd_scene load_steps=6 format=3 uid="uid://dfbc54eyms41d"]
+
+[ext_resource type="PackedScene" uid="uid://ce4sj12hbgy31" path="res://assets/models/Objects/Fruits/Tomato.glb" id="1_bka0x"]
+[ext_resource type="Script" uid="uid://dxb1q17re3yca" path="res://scripts/interactables/fruit.gd" id="2_kg4fp"]
+[ext_resource type="Script" uid="uid://ylb7xve5ur75" path="res://scripts/interactables/interactable.gd" id="3_7xo0b"]
+
+[sub_resource type="SphereShape3D" id="SphereShape3D_qk7vq"]
+radius = 1.5
+
+[sub_resource type="SphereShape3D" id="SphereShape3D_t14cv"]
+
+[node name="Tomato" instance=ExtResource("1_bka0x")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.2, 0)
+script = ExtResource("2_kg4fp")
+
+[node name="group99467727" parent="." index="0"]
+transform = Transform3D(0.5, 0, 0, 0, 0.5, 0, 0, 0, 0.5, 0, 0, 0)
+
+[node name="group519167705" parent="." index="1"]
+transform = Transform3D(0.5, 0, 0, 0, 0.5, 0, 0, 0, 0.5, 0, 0, 0)
+
+[node name="Interactable" type="Node3D" parent="." index="2"]
+script = ExtResource("3_7xo0b")
+interaction_label = "Manger"
+show_highlight = false
+show_icon = false
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="Interactable" index="0"]
+
+[node name="DetectionArea" type="Area3D" parent="Interactable" index="1"]
+collision_layer = 2
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Interactable/DetectionArea" index="0"]
+shape = SubResource("SphereShape3D_qk7vq")
+
+[node name="IconPoint" type="Node3D" parent="Interactable" index="2"]
+transform = Transform3D(0.8, 0, 0, 0, 0.8, 0, 0, 0, 0.8, 0, 1.5, 0)
+
+[node name="StaticBody3D" type="StaticBody3D" parent="." index="3"]
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="StaticBody3D" index="0"]
+shape = SubResource("SphereShape3D_t14cv")

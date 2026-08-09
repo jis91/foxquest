@@ -1,0 +1,47 @@
+[gd_scene load_steps=7 format=3 uid="uid://dyy10edtouuxp"]
+
+[ext_resource type="Script" uid="uid://bhxlfhxfj3s3" path="res://scripts/player/fox_movement.gd" id="1_3u0el"]
+[ext_resource type="PackedScene" uid="uid://cpv3aygd3xv7i" path="res://assets/models/fox/scene.gltf" id="2_ufccv"]
+[ext_resource type="Script" uid="uid://1tc1botg1qgy" path="res://scripts/player/fox_camera.gd" id="3_brrv0"]
+[ext_resource type="Script" uid="uid://dh53g01rj4ugm" path="res://scripts/player/fox_animator.gd" id="4_2g4xt"]
+
+[sub_resource type="CapsuleShape3D" id="CapsuleShape3D_ufccv"]
+radius = 0.3
+height = 0.8
+
+[sub_resource type="ParticleProcessMaterial" id="ParticleProcessMaterial_35nom"]
+direction = Vector3(0, 1, 0)
+initial_velocity_min = 0.5
+initial_velocity_max = 1.5
+scale_min = 0.049999997
+scale_max = 0.14999999
+
+[node name="Fox" type="CharacterBody3D"]
+script = ExtResource("1_3u0el")
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.4, 0)
+shape = SubResource("CapsuleShape3D_ufccv")
+
+[node name="MeshPivot" type="Node3D" parent="."]
+
+[node name="Armature" parent="MeshPivot" instance=ExtResource("2_ufccv")]
+transform = Transform3D(0.02, 0, 0, 0, 0.02, 0, 0, 0, 0.02, 0, 0, 0)
+
+[node name="CameraArm" type="SpringArm3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.4, 0)
+spring_length = 5.0
+script = ExtResource("3_brrv0")
+
+[node name="Camera3D" type="Camera3D" parent="CameraArm"]
+
+[node name="DustTrail" type="GPUParticles3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.05, 0)
+emitting = false
+amount = 12
+process_material = SubResource("ParticleProcessMaterial_35nom")
+
+[node name="FoxAnimator" type="Node" parent="."]
+script = ExtResource("4_2g4xt")
+movement_path = NodePath("..")
+dust_trail_path = NodePath("../DustTrail")

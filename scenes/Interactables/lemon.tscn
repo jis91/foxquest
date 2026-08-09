@@ -1,0 +1,40 @@
+[gd_scene load_steps=6 format=3 uid="uid://efqa21sxy2nu"]
+
+[ext_resource type="PackedScene" uid="uid://c57r8njdt4ps" path="res://assets/models/Objects/Fruits/Lemon.glb" id="1_0f6ds"]
+[ext_resource type="Script" uid="uid://dxb1q17re3yca" path="res://scripts/interactables/fruit.gd" id="2_vvuai"]
+[ext_resource type="Script" uid="uid://ylb7xve5ur75" path="res://scripts/interactables/interactable.gd" id="3_uhyse"]
+
+[sub_resource type="SphereShape3D" id="SphereShape3D_tsbi0"]
+radius = 1.0
+
+[sub_resource type="SphereShape3D" id="SphereShape3D_0cm24"]
+
+[node name="Lemon" instance=ExtResource("1_0f6ds")]
+script = ExtResource("2_vvuai")
+
+[node name="pSphere3" parent="." index="0"]
+transform = Transform3D(0.003, 0, 0, 0, 0.003, 0, 0, 0, 0.003, 0, 0, 0)
+
+[node name="Interactable" type="Node3D" parent="." index="1"]
+script = ExtResource("3_uhyse")
+interaction_label = "Manger"
+show_highlight = false
+show_icon = false
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="Interactable" index="0"]
+
+[node name="DetectionArea" type="Area3D" parent="Interactable" index="1"]
+collision_layer = 2
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Interactable/DetectionArea" index="0"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0.4)
+shape = SubResource("SphereShape3D_tsbi0")
+
+[node name="IconPoint" type="Node3D" parent="Interactable" index="2"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.5, 0)
+
+[node name="StaticBody3D" type="StaticBody3D" parent="." index="2"]
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="StaticBody3D" index="0"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0.3975884)
+shape = SubResource("SphereShape3D_0cm24")
