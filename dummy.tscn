@@ -1,0 +1,36 @@
+[gd_scene load_steps=7 format=3 uid="uid://pmxqpinyftu1"]
+
+[ext_resource type="Script" uid="uid://c7ggvtcx7him7" path="res://scripts/system/health.gd" id="1_gtj52"]
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_xmspm"]
+
+[sub_resource type="BoxMesh" id="BoxMesh_0umox"]
+material = SubResource("StandardMaterial3D_xmspm")
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_1324b"]
+albedo_color = Color(1, 0, 0, 1)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_stcs8"]
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_0lhgj"]
+size = Vector3(1.1, 1.1, 1.1)
+
+[node name="Dummy" type="CharacterBody3D" groups=["enemy"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.08647084, -1.048646, 0.70003104)
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="."]
+mesh = SubResource("BoxMesh_0umox")
+surface_material_override/0 = SubResource("StandardMaterial3D_1324b")
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="."]
+shape = SubResource("BoxShape3D_stcs8")
+
+[node name="Health" type="Node" parent="."]
+script = ExtResource("1_gtj52")
+metadata/_custom_type_script = "uid://c7ggvtcx7him7"
+
+[node name="Hurtbox" type="Area3D" parent="."]
+collision_layer = 4
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Hurtbox"]
+shape = SubResource("BoxShape3D_0lhgj")

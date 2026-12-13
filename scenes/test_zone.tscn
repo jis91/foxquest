@@ -1,4 +1,4 @@
-[gd_scene load_steps=26 format=3 uid="uid://db0t638ang7ff"]
+[gd_scene load_steps=27 format=3 uid="uid://db0t638ang7ff"]
 
 [ext_resource type="PackedScene" uid="uid://dyy10edtouuxp" path="res://scenes/fox.tscn" id="2_n4c2o"]
 [ext_resource type="PackedScene" uid="uid://ct13orsgkiumf" path="res://scenes/pause_menu.tscn" id="3_6afby"]
@@ -16,6 +16,7 @@
 [ext_resource type="Texture2D" uid="uid://p7rcc84vr7m0" path="res://assets/models/UI/heart_half.png" id="14_l3uou"]
 [ext_resource type="Texture2D" uid="uid://befj6lom1t441" path="res://assets/models/UI/heart_empty.png" id="15_b2dmp"]
 [ext_resource type="PackedScene" uid="uid://cgfqx3loni4ve" path="res://scenes/game_over.tscn" id="16_oxk3o"]
+[ext_resource type="PackedScene" uid="uid://pmxqpinyftu1" path="res://dummy.tscn" id="17_l3uou"]
 
 [sub_resource type="BoxMesh" id="BoxMesh_i2pjl"]
 size = Vector3(100, 0.4, 100)
@@ -59,7 +60,7 @@ health_path = NodePath("Health")
 [node name="Sol" type="StaticBody3D" parent="."]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.2, 0)
 
-[node name="MeshInstance3D" type="MeshInstance3D" parent="Sol"]
+[node name="MeshInstance3D" type="MeshInstance3D" parent="Sol" groups=["player"]]
 mesh = SubResource("BoxMesh_i2pjl")
 surface_material_override/0 = SubResource("StandardMaterial3D_n4c2o")
 
@@ -112,7 +113,6 @@ shape = SubResource("BoxShape3D_b64eh")
 
 [node name="Apple" parent="." instance=ExtResource("4_b64eh")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -11.5239315, -1.937151e-07, 8.029055)
-heal_amount = 1
 
 [node name="Avocado" parent="." instance=ExtResource("8_hsuob")]
 transform = Transform3D(1, 0, 0, 0, -4.371139e-08, 1, 0, -1, -4.371139e-08, -9.225332, 0.12843399, 14.995456)
@@ -178,6 +178,9 @@ mushroom_index = 1
 damage_amount = 2
 
 [node name="GameOver" parent="." instance=ExtResource("16_oxk3o")]
+
+[node name="Dummy" parent="." instance=ExtResource("17_l3uou")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -9.090334, 1.1304035, 7.690301)
 
 [connection signal="death_finished" from="Fox" to="GameOver" method="on_player_death"]
 

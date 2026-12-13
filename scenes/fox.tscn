@@ -1,4 +1,4 @@
-[gd_scene load_steps=10 format=3 uid="uid://dyy10edtouuxp"]
+[gd_scene load_steps=11 format=3 uid="uid://dyy10edtouuxp"]
 
 [ext_resource type="Script" uid="uid://bhxlfhxfj3s3" path="res://scripts/player/fox_movement.gd" id="1_3u0el"]
 [ext_resource type="PackedScene" uid="uid://c7q3lavtp0vqj" path="res://scenes/fox_2.tscn" id="2_brrv0"]
@@ -10,6 +10,8 @@
 [sub_resource type="CapsuleShape3D" id="CapsuleShape3D_ufccv"]
 radius = 0.3
 height = 0.8
+
+[sub_resource type="SphereShape3D" id="SphereShape3D_m5q2l"]
 
 [sub_resource type="ParticleProcessMaterial" id="ParticleProcessMaterial_35nom"]
 direction = Vector3(0, 1, 0)
@@ -31,6 +33,13 @@ shape = SubResource("CapsuleShape3D_ufccv")
 [node name="MeshPivot" type="Node3D" parent="."]
 
 [node name="Fox2" parent="MeshPivot" instance=ExtResource("2_brrv0")]
+
+[node name="BiteHitbox" type="Area3D" parent="MeshPivot"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.8340454, 2.6713533)
+monitoring = false
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="MeshPivot/BiteHitbox"]
+shape = SubResource("SphereShape3D_m5q2l")
 
 [node name="CameraArm" type="SpringArm3D" parent="."]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.4, 0)
