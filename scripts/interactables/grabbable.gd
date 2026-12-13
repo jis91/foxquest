@@ -1,109 +1,81 @@
+class_name Grabbable
 extends Node3D
-
-# ─────────────────────────────────────────
-#  grabbable.gd
-#  Responsabilité : rendre un objet saisissable par le renard
+# ═════════════════════════════════════════════════════════════════
+#  grabbable.gd  —  un objet que le renard peut porter sur son dos
+#
+#  RESPONSABILITÉ UNIQUE :
+#    Préparer l'objet quand il est soulevé, et le remettre en état
+#    quand il est reposé.
+#
+#  Ce script ne DÉPLACE pas l'objet : c'est fox_carrier.gd qui le
+#  cache, le colle sur le dos puis le repose au sol.
+#
+#  Déroulement :
+#    1. F devant l'objet → on demande au renard de le soulever
+#       (fox_state.try_grab). Il peut refuser : occupé, en l'air,
+#       mort, ou il porte déjà quelque chose.
+#    2. Si le renard accepte : l'objet n'est plus détectable et sa
+#       collision est coupée (sinon, sur le dos, il pousserait le renard).
+#    3. Plus tard, F à nouveau → le renard le repose. fox_carrier.gd
+#       appelle alors on_released() : collision et détection reviennent.
 #
 #  Hiérarchie attendue :
-#    MonObjet [Node3D]          ← ce script
-#    ├── MeshInstance3D
-#    ├── StaticBody3D            ← collision physique au sol
+#    MonObjet [Node3D]                 ← ce script (ou un script qui en hérite)
+#    ├── (mesh)
+#    ├── StaticBody3D                  ← collision au sol (optionnelle)
 #    │   └── CollisionShape3D
-#    └── Interactable [Node3D]  ← interactable.gd
-#        ├── DetectionArea [Area3D]
-#        │   └── CollisionShape3D  (SphereShape3D)
-#        └── IconPoint [Node3D]
+#    └── Interactable                  ← interactable.gd
 #
-#  Setup :
-#  1. Ajouter ce script sur le Node3D racine de l'objet
-#  2. Ajouter l'objet au groupe "grabbable" dans Godot
-#  3. Connecter le signal "interacted" de l'Interactable enfant
-#     → cette connexion est faite automatiquement dans _ready()
-#
-#  Flux :
-#    Joueur appuie sur E
-#    → fox_movement émet grabbed
-#    → fox_animator joue "Grab"
-#    → fox_interactor appelle trigger_interact() sur l'Interactable
-#    → interactable émet interacted
-#    → grabbable._on_interacted() appelle fox_animator.attach_object(self)
-#    → fin de "Grab" → snap sur le dos
-#    → joueur appuie sur E → fox_movement émet released
-#    → fox_animator joue "Place" → libère devant le renard
-# ─────────────────────────────────────────
+#  Pour créer un objet portable spécial (ex : la clé) :
+#    class_name MonObjet
+#    extends Grabbable
+# ═════════════════════════════════════════════════════════════════
 
-@onready var _interactable : Node3D    = $Interactable
-@onready var _collision    : Node3D    = get_node_or_null("StaticBody3D")
 
-var _is_grabbed : bool = false
+# ─── Réglages (inspecteur) ───────────────────────────────────────
 
-# ─────────────────────────────────────────
+## Le corps physique de l'objet, coupé pendant le portage.
+## Laisse vide : un enfant nommé « StaticBody3D » est utilisé s'il existe.
+@export var collision_body: CollisionObject3D
+
+
+# ─── Nœuds ───────────────────────────────────────────────────────
+
+@onready var _interactable: Interactable = get_node_or_null("Interactable")
+
+
+# ═════════════════════════════════════════════════════════════════
 func _ready() -> void:
-	add_to_group("grabbable")
+	if not collision_body:
+		collision_body = get_node_or_null("StaticBody3D") as CollisionObject3D
 	if not _interactable:
-		push_error("grabbable.gd : nœud Interactable introuvable sur ", name)
+		push_error("%s : enfant 'Interactable' introuvable." % name)
 		return
 	_interactable.interacted.connect(_on_interacted)
 
-func _on_interacted() -> void:
-	if _is_grabbed:
+
+# ─── Soulever ────────────────────────────────────────────────────
+
+func _on_interacted(fox_state: FoxState) -> void:
+	if not fox_state.try_grab(self):
 		return
-	# Cherche le fox dans le groupe player
-	var fox : Node = get_tree().get_first_node_in_group("player")
-	if not fox:
-		return
-
-	# Vérifie que le renard peut soulever maintenant
-	# (pas déjà en train de porter, sauter, attaquer, etc.)
-	if fox.has_method("can_grab") and not fox.can_grab():
-		return
-
-	# On cherche fox_animator dans la hiérarchie du fox
-	var animator : Node = _find_animator(fox)
-	if not animator or not animator.has_method("attach_object"):
-		push_warning("grabbable : fox_animator introuvable ou sans méthode attach_object")
-		return
+	_interactable.set_enabled(false)
+	_set_collision_active(false)
 
 
-	_is_grabbed = true
+# ─── Reposer (appelé par fox_carrier.gd) ─────────────────────────
 
-	# Désactive la collision au sol pendant le portage
-	if _collision:
-		_collision.process_mode = Node.PROCESS_MODE_DISABLED
-
-	# Désactive la détection (! + surbrillance) pendant le portage :
-	# l'Area3D devient invisible au renard, l'objet sort de sa liste.
-	_interactable.show_icon = false
-	if _interactable.has_method("set_detectable"):
-		_interactable.set_detectable(false)
-	else:
-		_interactable.set_nearest(false)
-		_interactable.set_in_range(false)
-
-	# Prépare l'objet (caché jusqu'au snap) puis déclenche l'animation Grab.
-	# L'ordre importe : attach_object AVANT trigger_grab pour que
-	# _carried_object soit défini quand l'animation se termine.
-	animator.attach_object(self)
-	if fox.has_method("trigger_grab"):
-		fox.trigger_grab()
-
-func _find_animator(node: Node) -> Node:
-	for child in node.get_children():
-		if child.has_method("attach_object"):
-			return child
-		var found : Node = _find_animator(child)
-		if found:
-			return found
-	return null
-
-# ─── Appelé par fox_animator._release_object_to_ground() ─────
+## L'objet vient d'être reposé au sol : il redevient un objet normal.
 func on_released() -> void:
-	## Réactive la collision et remet l'objet en état interactable
-	_is_grabbed = false
-	visible = true
-	if _collision:
-		_collision.process_mode = Node.PROCESS_MODE_INHERIT
-	_interactable.show_icon = true
-	# Réactive la détection : le renard pourra de nouveau le repérer.
-	if _interactable.has_method("set_detectable"):
-		_interactable.set_detectable(true)
+	_set_collision_active(true)
+	_interactable.set_enabled(true)
+
+
+# ─── Outil ───────────────────────────────────────────────────────
+
+## Active ou coupe la collision physique de l'objet.
+## PROCESS_MODE_DISABLED retire le corps de la simulation physique.
+func _set_collision_active(active: bool) -> void:
+	if not collision_body:
+		return
+	collision_body.process_mode = Node.PROCESS_MODE_INHERIT if active else Node.PROCESS_MODE_DISABLED

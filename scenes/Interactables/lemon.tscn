@@ -1,8 +1,9 @@
-[gd_scene load_steps=6 format=3 uid="uid://efqa21sxy2nu"]
+[gd_scene load_steps=7 format=3 uid="uid://efqa21sxy2nu"]
 
 [ext_resource type="PackedScene" uid="uid://c57r8njdt4ps" path="res://assets/models/Objects/Fruits/Lemon.glb" id="1_0f6ds"]
 [ext_resource type="Script" uid="uid://dxb1q17re3yca" path="res://scripts/interactables/fruit.gd" id="2_vvuai"]
 [ext_resource type="Script" uid="uid://ylb7xve5ur75" path="res://scripts/interactables/interactable.gd" id="3_uhyse"]
+[ext_resource type="Script" uid="uid://bc1dy2qapm37e" path="res://scripts/interactables/interaction_feedback.gd" id="4_4sq84"]
 
 [sub_resource type="SphereShape3D" id="SphereShape3D_tsbi0"]
 radius = 1.0
@@ -17,9 +18,6 @@ transform = Transform3D(0.003, 0, 0, 0, 0.003, 0, 0, 0, 0.003, 0, 0, 0)
 
 [node name="Interactable" type="Node3D" parent="." index="1"]
 script = ExtResource("3_uhyse")
-interaction_label = "Manger"
-show_highlight = false
-show_icon = false
 
 [node name="MeshInstance3D" type="MeshInstance3D" parent="Interactable" index="0"]
 
@@ -30,8 +28,10 @@ collision_layer = 2
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0.4)
 shape = SubResource("SphereShape3D_tsbi0")
 
-[node name="IconPoint" type="Node3D" parent="Interactable" index="2"]
+[node name="InteractionFeedback" type="Node3D" parent="Interactable" index="2"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.5, 0)
+script = ExtResource("4_4sq84")
+show_exclamation_mark = false
 
 [node name="StaticBody3D" type="StaticBody3D" parent="." index="2"]
 

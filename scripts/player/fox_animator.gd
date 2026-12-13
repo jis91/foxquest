@@ -1,345 +1,251 @@
+class_name FoxAnimator
 extends Node
-# ─────────────────────────────────────────
-#  fox_animator.gd
-#  Responsabilité : piloter l'AnimationPlayer du renard
-#                   et gérer le snap/libération de l'objet saisi
-# ─────────────────────────────────────────
+# ═════════════════════════════════════════════════════════════════
+#  fox_animator.gd  —  les animations du renard
+#
+#  RESPONSABILITÉ UNIQUE :
+#    Choisir et jouer la bonne animation à chaque instant.
+#
+#  Ce script ne DÉCIDE rien sur le gameplay. Il observe :
+#    - le cerveau (fox_state.gd)  → quelle action commence, la mort
+#    - le corps (fox_movement.gd) → la vitesse, les sauts
+#  et il prévient le cerveau quand l'animation d'une action est finie.
+#
+#  Trois familles d'animations, par ordre de priorité :
+#    1. La mort      → « Death », puis plus rien
+#    2. Les actions  → « Attack », « Eating »... (une à la fois)
+#    3. Le saut      → « Jump_ToIdle » ou « Gallop_Jump »
+#    4. Le reste du temps : la locomotion selon la vitesse
+#       → « Idle », « Walk », « Gallop »
+#       (ou « Carry_Idle », « Carry_Walk », « Carry_Gallop »
+#        si le renard porte un objet et que ces animations existent)
+#
+#  À assigner dans l'inspecteur :
+#    animation_player → l'AnimationPlayer du modèle (dans Fox2 :
+#                       active « Enfants éditables » sur Fox2 pour le voir)
+#    fox_body         → le nœud racine Fox
+#    fox_state        → le nœud FoxState
+# ═════════════════════════════════════════════════════════════════
 
-@export var movement_path   : NodePath
-@export var dust_trail_path : NodePath
+
+# ─── Signal ──────────────────────────────────────────────────────
+
+## Émis quand l'animation de mort est entièrement jouée.
+## L'écran Game Over l'écoute pour lancer son fondu au noir.
+signal death_animation_finished
+
+
+# ─── Réglages (inspecteur) ───────────────────────────────────────
+
+## L'AnimationPlayer du modèle 3D du renard.
+@export var animation_player: AnimationPlayer
+
+## Le corps du renard (nœud racine Fox, script fox_movement.gd).
+## Sert à lire sa vitesse et à écouter ses sauts.
+@export var fox_body: CharacterBody3D
+
+## Le cerveau du renard (nœud FoxState).
+@export var fox_state: FoxState
 
 @export_group("Seuils de vitesse")
-@export var walk_threshold : float = 0.5
-@export var run_threshold  : float = 5.5
+## Au-dessus de cette vitesse (m/s), le renard marche au lieu d'être immobile.
+@export var walk_speed_threshold: float = 0.5
+## Au-dessus de cette vitesse (m/s), le renard galope au lieu de marcher.
+@export var run_speed_threshold: float = 5.5
 
-@onready var _movement : CharacterBody3D = get_node(movement_path)
-@onready var _trail    : GPUParticles3D  = get_node(dust_trail_path) if dust_trail_path else null
-@onready var _anim     : AnimationPlayer = _find_anim_player()
 
-# ─── Slot sur le dos ──────────────────────
-# Trouvé automatiquement par nom dans la hiérarchie du fox.
-# Aucune assignation dans l'inspecteur nécessaire — il suffit que
-# le node s'appelle "GrabbedObjectSlot" quelque part sous Fox.
-var _grab_slot : Node3D = null
+# ─── Noms des animations ─────────────────────────────────────────
+# Tous les noms sont regroupés ici : si tu renommes une animation
+# dans Godot, c'est le seul endroit à modifier.
 
-# ─── L'objet actuellement porté ───
-var _carried_object : Node3D = null
+## Animations qui tournent en boucle. Toutes les autres se jouent une fois.
+const LOOPING_CLIPS: Array[String] = [
+	"Idle", "Walk", "Gallop",
+	"Carry_Idle", "Carry_Walk", "Carry_Gallop",
+]
 
-# ─────────────────────────────────────────
-const LOOPING_ANIMS : Array[String] = ["Idle", "Walk", "Gallop",
-										"Carry_Idle", "Carry_Walk", "Carry_Gallop"]
-
-enum State { IDLE, WALK, RUN, JUMPING, ATTACK, GRAB, CARRY, PLACE, EAT, DEAD }
-var _state      : State = State.IDLE
-var _is_jumping : bool  = false
-var _is_busy    : bool  = false
-
-# ─── Actions ponctuelles ──────────────────
-# On distingue l'ACTION logique (ce que le renard fait) de l'ANIMATION
-# jouée (le clip visuel). Plusieurs actions peuvent partager un clip :
-# tant que les vraies animations Grab/Place n'existent pas, elles
-# réutilisent "Attack". La logique de fin se base sur l'action, jamais
-# sur le nom du clip.
-enum Action { NONE, ATTACK, GRAB, PLACE, EAT, DEATH }
-var _pending_action : Action = Action.NONE
-
-# Quel clip jouer pour chaque action. Change la valeur ici le jour où
-# tu importes une vraie animation dédiée (ex: ATTACK → "Bite").
-const ACTION_ANIM : Dictionary = {
-	Action.ATTACK: "Attack",
-	Action.GRAB:   "Attack",   # ← TODO : remplacer par "Grab" quand l'anim existera
-	Action.PLACE:  "Attack",   # ← TODO : remplacer par "Place" quand l'anim existera
-	Action.EAT:    "Eating",
-	Action.DEATH:  "Death",
+## Animation jouée pour chaque action du cerveau.
+const ACTION_CLIPS: Dictionary = {
+	FoxState.Action.ATTACK: "Attack",
+	FoxState.Action.EAT:    "Eating",
+	FoxState.Action.GRAB:   "Attack",  # TODO : "Grab" quand l'animation existera
+	FoxState.Action.PLACE:  "Attack",  # TODO : "Place" quand l'animation existera
 }
 
-# ─────────────────────────────────────────
-func _find_anim_player() -> AnimationPlayer:
-	var mesh_pivot := get_parent().get_node("MeshPivot")
-	return _search_anim_player(mesh_pivot)
+const IDLE_CLIP: String = "Idle"
+const WALK_CLIP: String = "Walk"
+const RUN_CLIP: String = "Gallop"
+const CARRY_PREFIX: String = "Carry_"
+const JUMP_FROM_IDLE_CLIP: String = "Jump_ToIdle"
+const JUMP_FROM_RUN_CLIP: String = "Gallop_Jump"
+const DEATH_CLIP: String = "Death"
 
-func _search_anim_player(node: Node) -> AnimationPlayer:
-	if node is AnimationPlayer:
-		return node
-	for child in node.get_children():
-		var result := _search_anim_player(child)
-		if result:
-			return result
-	return null
+## Si une animation d'action manque, on simule sa durée avec un minuteur,
+## pour que le renard ne reste jamais bloqué.
+const MISSING_CLIP_DURATION: float = 0.4
 
-func _find_node_by_name(node: Node, target: String) -> Node3D:
-	if node.name == target:
-		return node as Node3D
-	for child in node.get_children():
-		var result := _find_node_by_name(child, target)
-		if result:
-			return result
-	return null
 
-# ─────────────────────────────────────────
+# ─── État interne (uniquement visuel) ────────────────────────────
+
+## L'action dont l'animation est en train d'être jouée.
+## NONE = aucune animation d'action en cours.
+var _action_being_animated: FoxState.Action = FoxState.Action.NONE
+
+## Vrai pendant qu'une animation de saut est affichée (jusqu'à l'atterrissage).
+var _is_showing_jump: bool = false
+
+
+# ═════════════════════════════════════════════════════════════════
 func _ready() -> void:
-	if not _anim:
-		push_error("fox_animator : AnimationPlayer introuvable sous MeshPivot")
+	if not animation_player or not fox_body or not fox_state:
+		push_error("FoxAnimator : assigne 'animation_player', 'fox_body' et 'fox_state' dans l'inspecteur.")
+		set_physics_process(false)
 		return
 
-	# Recherche automatique du GrabbedObjectSlot dans toute la hiérarchie du fox
-	_grab_slot = _find_node_by_name(get_parent(), "GrabbedObjectSlot")
-	if not _grab_slot:
-		push_warning("fox_animator : GrabbedObjectSlot introuvable — le portage visuel ne fonctionnera pas. Vérifie que le BoneAttachment3D et son enfant GrabbedObjectSlot existent dans fox2.tscn.")
+	_configure_loop_modes()
 
-	_anim.animation_finished.connect(_on_animation_finished)
-	_play("Idle")
+	animation_player.animation_finished.connect(_on_clip_finished)
+	fox_state.action_started.connect(_on_action_started)
+	fox_state.died.connect(_on_fox_died)
+	fox_body.jumped.connect(_on_fox_jumped)
+	fox_body.landed.connect(_on_fox_landed)
 
-	if _movement and _movement.has_signal("moved"):
-		_movement.moved.connect(_on_fox_moved)
-	if _movement and _movement.has_signal("jumped"):
-		_movement.jumped.connect(_on_fox_jumped)
-	if _movement and _movement.has_signal("landed"):
-		_movement.landed.connect(_on_fox_landed)
-	if _movement and _movement.has_signal("attacked"):
-		_movement.attacked.connect(_on_fox_attacked)
-	if _movement and _movement.has_signal("grabbed"):
-		_movement.grabbed.connect(_on_fox_grabbed)
-	if _movement and _movement.has_signal("released"):
-		_movement.released.connect(_on_fox_released)
-	if _movement and _movement.has_signal("ate"):
-		_movement.ate.connect(_on_fox_ate)
-	if _movement and _movement.has_signal("died"):
-		_movement.died.connect(_on_fox_died)
+	_play_clip(IDLE_CLIP)
 
-# ─── Lecture d'animation ──────────────────
-func _play(anim_name: String) -> bool:
-	## Joue l'animation. Retourne true si elle a pu être jouée,
-	## false si elle n'existe pas (l'appelant peut alors gérer un fallback).
-	if _anim.current_animation == anim_name:
-		return true
-	if not _anim.has_animation(anim_name):
-		return false
-	_anim.play(anim_name)
-	var lib : AnimationLibrary = _anim.get_animation_library("")
-	if lib and lib.has_animation(anim_name):
-		var anim_res : Animation = lib.get_animation(anim_name)
-		anim_res.loop_mode = Animation.LOOP_LINEAR if anim_name in LOOPING_ANIMS else Animation.LOOP_NONE
-	return true
 
-func _play_locomotion(carry_anim: String, base_anim: String) -> void:
-	## Joue l'anim de portage si elle existe, sinon retombe sur l'anim
-	## normale. Permet de porter un objet même sans les animations Carry_*.
-	if not _play(carry_anim):
-		_play(base_anim)
+## Règle une fois pour toutes quelles animations bouclent.
+func _configure_loop_modes() -> void:
+	for clip_name in animation_player.get_animation_list():
+		var clip: Animation = animation_player.get_animation(clip_name)
+		if clip_name in LOOPING_CLIPS:
+			clip.loop_mode = Animation.LOOP_LINEAR
+		else:
+			clip.loop_mode = Animation.LOOP_NONE
 
-func _start_action(action: Action, fallback_duration: float) -> void:
-	## Lance une action ponctuelle : mémorise l'action logique, joue le
-	## clip associé (ACTION_ANIM). Si le clip n'existe pas, un timer
-	## simule la fin pour ne jamais rester bloqué.
-	_pending_action = action
-	var clip : String = ACTION_ANIM.get(action, "")
-	if clip != "" and _play(clip):
-		return
-	# Clip absent : on planifie manuellement la fin de l'action.
-	push_warning("fox_animator : clip absent pour action, fallback timer")
-	get_tree().create_timer(fallback_duration).timeout.connect(_finish_pending_action)
 
-# ─── Sync état depuis vitesse ─────────────
-func _sync_state_from_speed() -> void:
-	if not _movement:
-		return
-	var speed      : float = Vector2(_movement.velocity.x, _movement.velocity.z).length()
-	var is_running : bool  = speed > run_threshold
-	var carrying   : bool  = _carried_object != null
+# ─── Chaque image : la locomotion ────────────────────────────────
 
-	if speed > run_threshold:
-		_state = State.RUN
-		_play_locomotion("Carry_Gallop" if carrying else "Gallop", "Gallop")
-	elif speed > walk_threshold:
-		_state = State.WALK
-		_play_locomotion("Carry_Walk" if carrying else "Walk", "Walk")
+func _physics_process(_delta: float) -> void:
+	if _can_show_locomotion():
+		_show_locomotion()
+
+
+## La locomotion ne s'affiche que si rien de plus prioritaire n'est en cours.
+func _can_show_locomotion() -> bool:
+	return not fox_state.is_dead() \
+		and _action_being_animated == FoxState.Action.NONE \
+		and not _is_showing_jump
+
+
+## Choisit Idle / Walk / Gallop selon la vitesse horizontale du renard.
+func _show_locomotion() -> void:
+	var speed: float = _get_horizontal_speed()
+	if speed > run_speed_threshold:
+		_play_locomotion_clip(RUN_CLIP)
+	elif speed > walk_speed_threshold:
+		_play_locomotion_clip(WALK_CLIP)
 	else:
-		_state = State.IDLE
-		_play_locomotion("Carry_Idle" if carrying else "Idle", "Idle")
+		_play_locomotion_clip(IDLE_CLIP)
 
-	if _trail:
-		_trail.emitting = is_running
 
-# ─── Signaux mouvement ────────────────────
-func _on_fox_moved(_direction: Vector3, speed: float, is_running: bool) -> void:
-	if not _anim or _is_jumping or _is_busy:
-		return
-	var carrying  : bool  = _carried_object != null
-	var new_state : State
-	if speed > run_threshold:
-		new_state = State.RUN
-	elif speed > walk_threshold:
-		new_state = State.WALK
+## Joue la version « Carry_ » si le renard porte un objet ET si elle existe.
+## Sinon, joue la version normale.
+func _play_locomotion_clip(base_clip: String) -> void:
+	var carry_clip: String = CARRY_PREFIX + base_clip
+	if fox_state.is_carrying() and animation_player.has_animation(carry_clip):
+		_play_clip(carry_clip)
 	else:
-		new_state = State.IDLE
+		_play_clip(base_clip)
 
-	if _trail:
-		_trail.emitting = is_running and new_state == State.RUN
 
-	if new_state == _state:
-		return
-	_state = new_state
-	match _state:
-		State.IDLE: _play_locomotion("Carry_Idle"   if carrying else "Idle",   "Idle")
-		State.WALK: _play_locomotion("Carry_Walk"   if carrying else "Walk",   "Walk")
-		State.RUN:  _play_locomotion("Carry_Gallop" if carrying else "Gallop", "Gallop")
+## Vitesse au sol, sans tenir compte de la vitesse verticale (chute, saut).
+func _get_horizontal_speed() -> float:
+	return Vector2(fox_body.velocity.x, fox_body.velocity.z).length()
+
+
+# ─── Les sauts ───────────────────────────────────────────────────
 
 func _on_fox_jumped() -> void:
-	_is_jumping = true
-	if _trail:
-		_trail.emitting = false
-	# Même en portant, on joue l'animation de saut normale
-	if _state == State.RUN:
-		_play("Gallop_Jump")
+	_is_showing_jump = true
+	if _get_horizontal_speed() > run_speed_threshold:
+		_play_clip(JUMP_FROM_RUN_CLIP)
 	else:
-		_play("Jump_ToIdle")
+		_play_clip(JUMP_FROM_IDLE_CLIP)
+
 
 func _on_fox_landed() -> void:
-	_is_jumping = false
-	if _trail:
-		_trail.emitting = false
-	_sync_state_from_speed()
+	# La locomotion reprend automatiquement à la prochaine image.
+	_is_showing_jump = false
 
-# ─── Signaux actions ──────────────────────
-func _on_fox_attacked() -> void:
-	if _is_busy or _is_jumping:
-		return
-	_is_busy = true
-	_state = State.ATTACK
-	_start_action(Action.ATTACK, 0.4)
 
-func _on_fox_grabbed() -> void:
-	## Soulever : à la fin de l'action, snap l'objet sur le dos.
-	if _is_busy or _is_jumping:
-		return
-	_is_busy = true
-	_state = State.GRAB
-	_start_action(Action.GRAB, 0.4)
+# ─── Les actions ─────────────────────────────────────────────────
 
-func _on_fox_released() -> void:
-	## Poser : à la fin de l'action, libère l'objet devant le renard.
-	if _is_busy or _is_jumping:
-		return
-	_is_busy = true
-	_state = State.PLACE
-	_start_action(Action.PLACE, 0.4)
+## Le cerveau vient de lancer une action : on joue son animation.
+func _on_action_started(action: FoxState.Action) -> void:
+	_action_being_animated = action
+	_is_showing_jump = false
 
-func _on_fox_ate() -> void:
-	if _is_busy or _is_jumping:
+	var clip_name: String = ACTION_CLIPS.get(action, "")
+	if animation_player.has_animation(clip_name):
+		# restart = true : rejoue l'animation depuis le début,
+		# même si c'était déjà la dernière jouée (ex : deux morsures de suite).
+		_play_clip(clip_name, true)
+	else:
+		push_warning("FoxAnimator : animation '%s' introuvable, durée simulée." % clip_name)
+		get_tree().create_timer(MISSING_CLIP_DURATION).timeout.connect(
+			_finish_action_animation.bind(action))
+
+
+## Prévient le cerveau que l'animation de l'action est terminée.
+func _finish_action_animation(action: FoxState.Action) -> void:
+	# Sécurité : une autre action (ou la mort) a pu remplacer celle-ci entre-temps.
+	if action != _action_being_animated:
 		return
-	_is_busy = true
-	_state = State.EAT
-	_start_action(Action.EAT, 0.4)
+	_action_being_animated = FoxState.Action.NONE
+	fox_state.on_action_animation_finished(action)
+
+
+# ─── La mort ─────────────────────────────────────────────────────
 
 func _on_fox_died() -> void:
-	_is_busy = true
-	_is_jumping = false
-	_state = State.DEAD
-	if _trail:
-		_trail.emitting = false
-	_start_action(Action.DEATH, 1.0)
+	_action_being_animated = FoxState.Action.NONE
+	_is_showing_jump = false
+	if animation_player.has_animation(DEATH_CLIP):
+		_play_clip(DEATH_CLIP, true)
+	else:
+		push_warning("FoxAnimator : animation '%s' introuvable." % DEATH_CLIP)
+		get_tree().create_timer(MISSING_CLIP_DURATION).timeout.connect(
+			death_animation_finished.emit)
 
-# ─── Fin d'animation ──────────────────────
-func _on_animation_finished(anim_name: String) -> void:
-	# Les sauts ne sont pas des "actions" ponctuelles : on les traite à part.
-	if anim_name in ["Jump_ToIdle", "Gallop_Jump"]:
-		if not _is_jumping:
-			_sync_state_from_speed()
+
+# ─── Fin d'une animation ─────────────────────────────────────────
+
+## Appelé par l'AnimationPlayer quand une animation non bouclée se termine.
+func _on_clip_finished(clip_name: StringName) -> void:
+	if clip_name == DEATH_CLIP:
+		death_animation_finished.emit()
 		return
-	# Toute autre fin de clip termine l'action ponctuelle en cours, en se
-	# basant sur l'ACTION logique (pas le nom du clip, car Grab/Place/Attack
-	# partagent le même clip "Attack").
-	if _pending_action != Action.NONE:
-		_finish_pending_action()
 
-func _finish_pending_action() -> void:
-	## Conclut l'action ponctuelle en cours selon sa nature logique.
-	var action : Action = _pending_action
-	_pending_action = Action.NONE
+	# Fin de l'animation de l'action en cours ?
+	var is_action_clip: bool = _action_being_animated != FoxState.Action.NONE \
+		and clip_name == ACTION_CLIPS.get(_action_being_animated, "")
+	if is_action_clip:
+		_finish_action_animation(_action_being_animated)
 
-	match action:
-		Action.GRAB:
-			# Soulèvement terminé → snap l'objet sur le dos.
-			# Sécurité : si aucun objet n'a été attaché, on ne porte rien.
-			_is_busy = false
-			_movement.set_action_finished()
-			if _carried_object:
-				_snap_object_to_back()
-				_movement.set_carrying(true)
-				_state = State.CARRY
-			_sync_state_from_speed()
+	# Les fins de saut ne demandent rien : l'animation reste sur sa dernière
+	# image jusqu'à l'atterrissage (_on_fox_landed).
 
-		Action.PLACE:
-			# Pose terminée → libère l'objet devant le renard.
-			_release_object_to_ground()
-			_is_busy = false
-			_movement.set_action_finished()
-			_movement.set_carrying(false)
-			_sync_state_from_speed()
 
-		Action.ATTACK, Action.EAT:
-			_is_busy = false
-			_movement.set_action_finished()
-			_sync_state_from_speed()
+# ─── Outil ───────────────────────────────────────────────────────
 
-		Action.DEATH:
-			# Animation de mort terminée : on reste figé sur la dernière
-			# frame, et on notifie le mouvement (qui relaiera pour l'UI).
-			if _movement.has_method("notify_death_finished"):
-				_movement.notify_death_finished()
-
-# ─── Gestion de l'objet porté ─────────────
-func _snap_object_to_back() -> void:
-	if not _carried_object or not _grab_slot:
+## Joue une animation.
+## Par défaut, ne fait rien si elle est déjà en cours (évite de la relancer
+## à chaque image). Avec restart = true, la relance depuis le début.
+func _play_clip(clip_name: String, restart: bool = false) -> void:
+	if not animation_player.has_animation(clip_name):
 		return
-	var obj : Node3D = _carried_object
-	obj.reparent(_grab_slot)
-	obj.position = Vector3.ZERO
-	obj.rotation = Vector3.ZERO
-	obj.visible  = true
-
-func _release_object_to_ground() -> void:
-	if not _carried_object:
+	if animation_player.current_animation == clip_name and not restart:
 		return
-	var obj      : Node3D  = _carried_object
-	var scene    : Node    = get_tree().current_scene
-	var fox_pos  : Vector3 = get_parent().global_position
-	var forward  : Vector3 = -get_parent().get_node("MeshPivot").global_transform.basis.z
-	var drop_pos : Vector3 = fox_pos + forward * 1.0
-
-	obj.reparent(scene)
-	obj.global_position = drop_pos
-	obj.rotation        = Vector3.ZERO
-	_carried_object     = null
-
-	# Notifie l'objet qu'il a été posé (réactive collision, surbrillance, etc.)
-	if obj.has_method("on_released"):
-		obj.on_released()
-
-# ─── API publique ─────────────────────────
-func attach_object(obj: Node3D) -> void:
-	## Appelé par grabbable.gd quand le renard déclenche l'interaction saisir.
-	## L'objet est caché pendant l'animation "Grab", réapparaît au snap.
-	_carried_object = obj
-	obj.visible = false
-
-func release_grab() -> void:
-	## Libération forcée (puzzle, script externe)
-	if _carried_object:
-		_release_object_to_ground()
-	_movement.set_carrying(false)
-
-func get_carried_object() -> Node3D:
-	## Retourne l'objet actuellement porté, ou null.
-	return _carried_object
-
-func consume_carried_object() -> void:
-	## Consomme l'objet porté SANS le reposer au sol (ex: clé utilisée
-	## sur un coffre). Détruit l'objet et remet le renard en état normal.
-	if _carried_object:
-		_carried_object.queue_free()
-		_carried_object = null
-	_movement.set_carrying(false)
-	_state = State.IDLE
-	_sync_state_from_speed()
+	if restart:
+		animation_player.stop()
+	animation_player.play(clip_name)

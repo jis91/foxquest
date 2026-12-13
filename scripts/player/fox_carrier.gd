@@ -133,9 +133,11 @@ func _compute_drop_position() -> Vector3:
 	# Sans facing_node, on utilise l'orientation du corps du renard.
 	var orientation_source: Node3D = facing_node if facing_node else fox_body
 
-	# NOTE : on garde le calcul de l'ancien fox_animator (-Z = devant).
-	# Si l'objet apparaît DERRIÈRE le renard, remplace le « - » par un « + ».
-	var forward_direction: Vector3 = -orientation_source.global_transform.basis.z
+	# Le « devant » du renard est son axe +Z local : fox_movement.gd tourne
+	# le MeshPivot avec atan2(x, z), ce qui aligne +Z sur la direction de marche.
+	# (Attention : c'est l'inverse de la convention habituelle de Godot,
+	#  où les caméras et les lumières regardent vers -Z.)
+	var forward_direction: Vector3 = orientation_source.global_transform.basis.z
 
 	return fox_body.global_position + forward_direction * drop_distance
 

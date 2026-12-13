@@ -1,8 +1,9 @@
-[gd_scene load_steps=6 format=3 uid="uid://b1m0qawhd8foy"]
+[gd_scene load_steps=7 format=3 uid="uid://b1m0qawhd8foy"]
 
 [ext_resource type="PackedScene" uid="uid://dlvlrvj8opahh" path="res://assets/models/Objects/Fruits/Banana.glb" id="1_36b2i"]
 [ext_resource type="Script" uid="uid://dxb1q17re3yca" path="res://scripts/interactables/fruit.gd" id="2_6bkyw"]
 [ext_resource type="Script" uid="uid://ylb7xve5ur75" path="res://scripts/interactables/interactable.gd" id="3_srj6n"]
+[ext_resource type="Script" uid="uid://bc1dy2qapm37e" path="res://scripts/interactables/interaction_feedback.gd" id="4_iydfj"]
 
 [sub_resource type="SphereShape3D" id="SphereShape3D_4ccy7"]
 radius = 1.5
@@ -18,8 +19,6 @@ transform = Transform3D(0.02, 0, 0, 0, 0.02, 0, 0, 0, 0.02, 0, 0, 0)
 
 [node name="Interactable" type="Node3D" parent="." index="1"]
 script = ExtResource("3_srj6n")
-show_highlight = false
-show_icon = false
 
 [node name="MeshInstance3D" type="MeshInstance3D" parent="Interactable" index="0"]
 
@@ -29,7 +28,9 @@ collision_layer = 2
 [node name="CollisionShape3D" type="CollisionShape3D" parent="Interactable/DetectionArea" index="0"]
 shape = SubResource("SphereShape3D_4ccy7")
 
-[node name="IconPoint" type="Node3D" parent="Interactable" index="2"]
+[node name="InteractionFeedback" type="Node3D" parent="Interactable" index="2"]
+script = ExtResource("4_iydfj")
+show_exclamation_mark = false
 
 [node name="StaticBody3D" type="StaticBody3D" parent="." index="2"]
 

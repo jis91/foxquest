@@ -1,4 +1,4 @@
-[gd_scene load_steps=9 format=3 uid="uid://by7kolf1fccat"]
+[gd_scene load_steps=10 format=3 uid="uid://by7kolf1fccat"]
 
 [ext_resource type="Script" uid="uid://dcpckoofd4h2i" path="res://scripts/interactables/champignon.gd" id="1_sufu6"]
 [ext_resource type="PackedScene" uid="uid://bhater050cbik" path="res://assets/models/Objects/Shrooms/Bolet.glb" id="2_r8kw5"]
@@ -6,6 +6,7 @@
 [ext_resource type="PackedScene" uid="uid://d3xml1p8grbsm" path="res://assets/models/Objects/Shrooms/Mushroom.glb" id="4_igihx"]
 [ext_resource type="PackedScene" uid="uid://cs46skie05b02" path="res://assets/models/Objects/Shrooms/Shroooms.glb" id="5_lb5tr"]
 [ext_resource type="Script" uid="uid://ylb7xve5ur75" path="res://scripts/interactables/interactable.gd" id="6_srvxu"]
+[ext_resource type="Script" uid="uid://bc1dy2qapm37e" path="res://scripts/interactables/interaction_feedback.gd" id="7_r8kw5"]
 
 [sub_resource type="SphereShape3D" id="SphereShape3D_kaqjn"]
 radius = 1.5
@@ -36,7 +37,8 @@ collision_layer = 2
 [node name="CollisionShape3D" type="CollisionShape3D" parent="Interactable/DetectionArea"]
 shape = SubResource("SphereShape3D_kaqjn")
 
-[node name="IconPoint" type="Node3D" parent="Interactable"]
+[node name="InteractionFeedback" type="Node3D" parent="Interactable"]
+script = ExtResource("7_r8kw5")
 
 [node name="StaticBody3D" type="StaticBody3D" parent="."]
 

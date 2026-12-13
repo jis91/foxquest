@@ -1,25 +1,19 @@
-extends "res://scripts/interactables/grabbable.gd"
-# ─────────────────────────────────────────
-#  key.gd
-#  Responsabilité : une clé saisissable qui ouvre un coffre.
+class_name ChestKey
+extends Grabbable
+# ═════════════════════════════════════════════════════════════════
+#  key.gd  —  une clé qui ouvre les coffres
 #
-#  C'est un grabbable standard (hérite de grabbable.gd) avec en plus
-#  l'appartenance au groupe "key", que le coffre vérifie pour décider
-#  s'il s'ouvre.
+#  RESPONSABILITÉ UNIQUE :
+#    Identifier l'objet comme une clé.
 #
-#  Hiérarchie attendue (identique à tout grabbable) :
-#    Key [Node3D]               ← ce script
-#    ├── MeshInstance3D         ← modèle de la clé (Key.glb)
-#    ├── StaticBody3D           ← collision au sol
-#    │   └── CollisionShape3D
-#    └── Interactable [Node3D]  ← interactable.gd
-#        ├── DetectionArea [Area3D]
-#        │   └── CollisionShape3D  (SphereShape3D)
-#        └── IconPoint [Node3D]
+#  La clé se porte exactement comme n'importe quel objet portable :
+#  tout le comportement vient de grabbable.gd, dont elle hérite.
 #
-#  Adapte le chemin de l'extends ci-dessus si grabbable.gd est ailleurs.
-# ─────────────────────────────────────────
-
-func _ready() -> void:
-	super._ready()        # exécute le _ready() de grabbable.gd
-	add_to_group("key")
+#  Le coffre reconnaît la clé grâce à son type : il vérifie
+#  « objet_porté is ChestKey ». C'est pour ça que ce fichier est presque vide :
+#  sa seule utilité est de donner le nom « ChestKey » à cet objet.
+#  (Pas simplement « Key » : ce nom est déjà pris par Godot
+#   pour la liste des touches du clavier, KEY_A, KEY_ESCAPE...)
+#
+#  Hiérarchie : identique à tout Grabbable (voir grabbable.gd).
+# ═════════════════════════════════════════════════════════════════

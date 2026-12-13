@@ -1,11 +1,15 @@
-[gd_scene load_steps=11 format=3 uid="uid://dyy10edtouuxp"]
+[gd_scene load_steps=17 format=3 uid="uid://dyy10edtouuxp"]
 
 [ext_resource type="Script" uid="uid://bhxlfhxfj3s3" path="res://scripts/player/fox_movement.gd" id="1_3u0el"]
 [ext_resource type="PackedScene" uid="uid://c7q3lavtp0vqj" path="res://scenes/fox_2.tscn" id="2_brrv0"]
 [ext_resource type="Script" uid="uid://1tc1botg1qgy" path="res://scripts/player/fox_camera.gd" id="3_brrv0"]
 [ext_resource type="Script" uid="uid://dh53g01rj4ugm" path="res://scripts/player/fox_animator.gd" id="4_2g4xt"]
+[ext_resource type="Script" uid="uid://7vnsxq3kxxmu" path="res://dust_trail.gd" id="4_f3swx"]
 [ext_resource type="Script" uid="uid://cwuyyivxbuvxe" path="res://scripts/player/fox_interactor.gd" id="5_brrv0"]
 [ext_resource type="Script" uid="uid://c7ggvtcx7him7" path="res://scripts/system/health.gd" id="6_2g4xt"]
+[ext_resource type="Script" uid="uid://wk3ftkx6ap1" path="res://scripts/player/fox_carrier.gd" id="7_0ael4"]
+[ext_resource type="Script" uid="uid://dgwu0yk647p17" path="res://scripts/player/fox_state.gd" id="8_p8a3a"]
+[ext_resource type="Script" uid="uid://c80jc46gjce17" path="res://scripts/player/fox_attack.gd" id="9_p8a3a"]
 
 [sub_resource type="CapsuleShape3D" id="CapsuleShape3D_ufccv"]
 radius = 0.3
@@ -20,11 +24,26 @@ initial_velocity_max = 1.5
 scale_min = 0.049999997
 scale_max = 0.14999999
 
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_f3swx"]
+transparency = 1
+shading_mode = 0
+vertex_color_use_as_albedo = true
+billboard_mode = 3
+particles_anim_h_frames = 1
+particles_anim_v_frames = 1
+particles_anim_loop = false
+
+[sub_resource type="QuadMesh" id="QuadMesh_4hsv8"]
+material = SubResource("StandardMaterial3D_f3swx")
+size = Vector2(0.2, 0.2)
+
 [sub_resource type="SphereShape3D" id="SphereShape3D_2g4xt"]
 radius = 2.5
 
-[node name="Fox" type="CharacterBody3D"]
+[node name="Fox" type="CharacterBody3D" node_paths=PackedStringArray("fox_state", "camera_arm")]
 script = ExtResource("1_3u0el")
+fox_state = NodePath("FoxState")
+camera_arm = NodePath("CameraArm")
 
 [node name="CollisionShape3D" type="CollisionShape3D" parent="."]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.4, 0)
@@ -41,24 +60,28 @@ monitoring = false
 [node name="CollisionShape3D" type="CollisionShape3D" parent="MeshPivot/BiteHitbox"]
 shape = SubResource("SphereShape3D_m5q2l")
 
-[node name="CameraArm" type="SpringArm3D" parent="."]
+[node name="CameraArm" type="SpringArm3D" parent="." node_paths=PackedStringArray("fox_body")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.4, 0)
 spring_length = 5.0
 script = ExtResource("3_brrv0")
-movement_path = NodePath("..")
+fox_body = NodePath("..")
 
 [node name="Camera3D" type="Camera3D" parent="CameraArm"]
 
-[node name="DustTrail" type="GPUParticles3D" parent="."]
+[node name="DustTrail" type="GPUParticles3D" parent="." node_paths=PackedStringArray("fox_body")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.05, 0)
 emitting = false
 amount = 12
 process_material = SubResource("ParticleProcessMaterial_35nom")
+draw_pass_1 = SubResource("QuadMesh_4hsv8")
+script = ExtResource("4_f3swx")
+fox_body = NodePath("..")
 
-[node name="FoxAnimator" type="Node" parent="."]
+[node name="FoxAnimator" type="Node" parent="." node_paths=PackedStringArray("animation_player", "fox_body", "fox_state")]
 script = ExtResource("4_2g4xt")
-movement_path = NodePath("..")
-dust_trail_path = NodePath("../DustTrail")
+animation_player = NodePath("../MeshPivot/Fox2/AnimationPlayer")
+fox_body = NodePath("..")
+fox_state = NodePath("../FoxState")
 
 [node name="DetectionArea" type="Area3D" parent="."]
 collision_mask = 2
@@ -66,11 +89,26 @@ collision_mask = 2
 [node name="CollisionShape3D" type="CollisionShape3D" parent="DetectionArea"]
 shape = SubResource("SphereShape3D_2g4xt")
 
-[node name="FoxInteractor" type="Node" parent="."]
+[node name="FoxInteractor" type="Node" parent="." node_paths=PackedStringArray("detection_area", "fox_state")]
 script = ExtResource("5_brrv0")
-detection_area_path = NodePath("../DetectionArea")
-
-[node name="AnimationTree" type="AnimationTree" parent="."]
+detection_area = NodePath("../DetectionArea")
+fox_state = NodePath("../FoxState")
 
 [node name="Health" type="Node" parent="."]
 script = ExtResource("6_2g4xt")
+
+[node name="FoxCarrier" type="Node" parent="." node_paths=PackedStringArray("back_slot", "facing_node")]
+script = ExtResource("7_0ael4")
+back_slot = NodePath("../MeshPivot/Fox2/AnimalArmature/Skeleton3D/BackAttachment/GrabbedObjectSlot")
+facing_node = NodePath("../MeshPivot")
+
+[node name="FoxState" type="Node" parent="." node_paths=PackedStringArray("carrier", "health")]
+script = ExtResource("8_p8a3a")
+carrier = NodePath("../FoxCarrier")
+health = NodePath("../Health")
+
+[node name="FoxAttack" type="Node" parent="." node_paths=PackedStringArray("fox_state")]
+script = ExtResource("9_p8a3a")
+fox_state = NodePath("../FoxState")
+
+[editable path="MeshPivot/Fox2"]

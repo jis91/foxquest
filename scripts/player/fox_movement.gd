@@ -1,218 +1,240 @@
 extends CharacterBody3D
+# ═════════════════════════════════════════════════════════════════
+#  fox_movement.gd  —  le déplacement du renard
+#
+#  RESPONSABILITÉ UNIQUE :
+#    Déplacer le corps du renard : marcher, courir, sauter, tomber,
+#    et le tourner dans la direction où il avance.
+#
+#  Ce script ne DÉCIDE pas si le renard a le droit de bouger.
+#  Il le demande au cerveau (fox_state.gd) à chaque image :
+#    - renard libre          → il marche, court et saute normalement
+#    - renard occupé ou mort → il ralentit jusqu'à l'arrêt, ne saute pas,
+#                              mais continue de subir la gravité
+#
+#  Les directions sont relatives à la caméra : « avancer » veut dire
+#  « aller dans la direction où regarde la caméra ».
+#
+#  À assigner dans l'inspecteur :
+#    fox_state  → le nœud FoxState
+#    camera_arm → le nœud CameraArm (SpringArm3D)
+#
+#  Nœud attendu en enfant direct : MeshPivot (le modèle 3D qui tourne).
+# ═════════════════════════════════════════════════════════════════
 
-# ─────────────────────────────────────────
-#  fox_movement.gd
-#  Responsabilité : mouvement, saut, gravité, actions
-#  Émet des signaux pour la caméra et l'animateur
-# ─────────────────────────────────────────
 
-@export_group("Mouvement")
-@export var walk_speed     : float = 4.5
-@export var run_speed      : float = 9.0
-@export var acceleration   : float = 12.0
-@export var deceleration   : float = 18.0
-@export var rotation_speed : float = 12.0
+# ─── Signaux ─────────────────────────────────────────────────────
+
+## Émis à chaque image physique avec la direction voulue par le joueur
+## (Vector3.ZERO s'il ne touche à rien). La caméra l'écoute pour se
+## replacer automatiquement derrière le renard.
+signal moved(direction: Vector3, speed: float, is_running: bool)
+
+## Émis au moment où le renard quitte le sol en sautant.
+signal jumped
+
+## Émis au moment où le renard retouche le sol (après un saut ou une chute).
+signal landed
+
+
+# ─── Réglages (inspecteur) ───────────────────────────────────────
+
+## Le cerveau du renard (nœud FoxState) : dit si le renard peut bouger.
+@export var fox_state: FoxState
+
+## La caméra : son orientation définit ce que « avancer » veut dire.
+@export var camera_arm: FoxCamera
+
+@export_group("Déplacement")
+## Vitesse de marche, en mètres par seconde.
+@export var walk_speed: float = 4.5
+## Vitesse de course (touche « run » maintenue), en mètres par seconde.
+@export var run_speed: float = 9.0
+## Vitesse à laquelle le renard atteint sa vitesse cible.
+@export var acceleration: float = 12.0
+## Vitesse à laquelle le renard s'arrête quand on lâche les touches.
+@export var deceleration: float = 18.0
+## Vitesse à laquelle le modèle se tourne vers sa direction.
+@export var turn_speed: float = 12.0
+## En l'air, le contrôle est réduit à cette fraction de l'accélération.
+@export_range(0.0, 1.0) var air_control: float = 0.6
 
 @export_group("Saut")
-@export var jump_height      : float = 1.8
-@export var jump_time_up     : float = 0.45
-@export var jump_time_down   : float = 0.30
-@export var coyote_time      : float = 0.12
-@export var jump_buffer_time : float = 0.12
+## Hauteur d'un saut normal, en mètres.
+@export var jump_height: float = 1.8
+## Temps pour monter jusqu'en haut du saut, en secondes.
+@export var jump_rise_time: float = 0.45
+## Temps pour redescendre, en secondes (plus court = chute plus nerveuse).
+@export var jump_fall_time: float = 0.30
+## Multiplicateur de la vitesse de saut quand la touche « run » est maintenue.
+@export var high_jump_multiplier: float = 1.6
+## « Coyote time » : on peut encore sauter pendant ce délai
+## après avoir quitté un rebord, en secondes.
+@export var coyote_time: float = 0.12
+## « Jump buffer » : un appui sur saut juste avant d'atterrir
+## est mémorisé pendant ce délai, en secondes.
+@export var jump_buffer_time: float = 0.12
 
-# ─── Signaux ───
-signal moved(direction: Vector3, speed: float, is_running: bool)
-signal jumped
-signal landed
-signal attacked
-signal grabbed        # déclenché par grabbable (F sur objet au sol) → soulever
-signal released       # déclenché par F quand on porte un objet → poser
-signal ate
-signal died
-signal death_finished   # émis quand l'animation de mort est complètement jouée
 
-# ─── Nodes ───
-@onready var mesh_pivot : Node3D = $MeshPivot
+# ─── Nœuds ───────────────────────────────────────────────────────
 
-## Composant Health du renard (optionnel : laisse vide pour auto-détection).
-@export var health_path : NodePath
+## Le modèle 3D, qu'on tourne vers la direction de déplacement.
+@onready var _mesh_pivot: Node3D = $MeshPivot
 
-# ─── Physique ───
-var gravity_up    : float
-var gravity_down  : float
-var jump_velocity : float
 
-# ─── État ───
-var _cam_yaw        : float = 0.0
-var _coyote_timer   : float = 0.0
-var _jump_buffer    : float = 0.0
-var _is_jumping     : bool  = false
-var _was_on_floor   : bool  = false
-var _is_dead        : bool  = false
-var _is_busy        : bool  = false
-var _is_carrying    : bool  = false  # true quand un objet est sur le dos
+# ─── Valeurs calculées au démarrage (voir _compute_jump_physics) ─
 
-# ─────────────────────────────────────────
+var _rising_gravity: float = 0.0
+var _falling_gravity: float = 0.0
+var _jump_velocity: float = 0.0
+
+
+# ─── État interne du mouvement ───────────────────────────────────
+
+## Temps restant pendant lequel un saut est encore autorisé (coyote time).
+var _coyote_time_left: float = 0.0
+## Temps restant pendant lequel un appui sur saut est mémorisé.
+var _jump_buffer_left: float = 0.0
+## Vrai entre le moment où le renard saute et celui où il retouche le sol.
+## Empêche de sauter une deuxième fois pendant le coyote time.
+var _has_jumped: bool = false
+## Vrai si le renard touchait le sol à l'image précédente.
+var _was_on_floor: bool = false
+
+
+# ═════════════════════════════════════════════════════════════════
 func _ready() -> void:
+	if not fox_state:
+		push_error("fox_movement : assigne 'fox_state' dans l'inspecteur.")
+	if not camera_arm:
+		push_warning("fox_movement : 'camera_arm' non assigné. Les directions ne suivront pas la caméra.")
 	_compute_jump_physics()
-	_connect_health()
 
-func _connect_health() -> void:
-	## Relie la mort du composant Health à trigger_death().
-	var health : Node = null
-	if not health_path.is_empty():
-		health = get_node_or_null(health_path)
-	if not health:
-		health = _find_health(self)
-	if health and health.has_signal("died"):
-		health.died.connect(trigger_death)
 
-func _find_health(node: Node) -> Node:
-	for child in node.get_children():
-		if child.has_signal("health_changed"):
-			return child
-		var found : Node = _find_health(child)
-		if found:
-			return found
-	return null
-
+## Calcule la gravité et la vitesse de saut à partir des réglages
+## « hauteur » et « durées », plus intuitifs à régler que des forces.
+## Formules du mouvement uniformément accéléré :
+##   gravité = 2 × hauteur / temps²      vitesse initiale = gravité × temps
 func _compute_jump_physics() -> void:
-	gravity_up    = (2.0 * jump_height) / (jump_time_up * jump_time_up)
-	gravity_down  = (2.0 * jump_height) / (jump_time_down * jump_time_down)
-	jump_velocity = gravity_up * jump_time_up
+	_rising_gravity = (2.0 * jump_height) / (jump_rise_time * jump_rise_time)
+	_falling_gravity = (2.0 * jump_height) / (jump_fall_time * jump_fall_time)
+	_jump_velocity = _rising_gravity * jump_rise_time
+
+
+# ─── Chaque image physique ───────────────────────────────────────
 
 func _physics_process(delta: float) -> void:
-	if _is_dead:
-		return
-	_update_timers(delta)
+	_update_floor_contact(delta)
+	_update_jump_buffer(delta)
 	_apply_gravity(delta)
-	_handle_jump()
-	_handle_movement(delta)
-	_handle_actions()
+
+	if fox_state and fox_state.can_move():
+		_try_to_jump()
+		_move_toward_input(delta)
+	else:
+		_slow_down_to_stop(delta)
+
 	move_and_slide()
 
-# ─────────────────────────────────────────
-func _update_timers(delta: float) -> void:
+
+# ─── Contact avec le sol ─────────────────────────────────────────
+
+## Met à jour le coyote time et détecte l'atterrissage.
+func _update_floor_contact(delta: float) -> void:
 	if is_on_floor():
 		if not _was_on_floor:
 			landed.emit()
-		_coyote_timer = coyote_time
+		_coyote_time_left = coyote_time
+		_has_jumped = false
 		_was_on_floor = true
-		_is_jumping   = false
 	else:
-		_coyote_timer -= delta
-		_was_on_floor  = false
+		_coyote_time_left -= delta
+		_was_on_floor = false
 
+
+## Mémorise un appui sur saut pendant un court instant.
+func _update_jump_buffer(delta: float) -> void:
 	if Input.is_action_just_pressed("jump"):
-		_jump_buffer = jump_buffer_time
+		_jump_buffer_left = jump_buffer_time
 	else:
-		_jump_buffer -= delta
+		_jump_buffer_left -= delta
+
+
+# ─── Gravité ─────────────────────────────────────────────────────
 
 func _apply_gravity(delta: float) -> void:
 	if is_on_floor():
+		# Une petite vitesse vers le bas garde le renard « collé » au sol,
+		# pour que is_on_floor() reste vrai dans les descentes.
 		velocity.y = -0.5
 		return
-	var g : float = gravity_up if velocity.y > 0.0 else gravity_down
-	velocity.y -= g * delta
+	# Gravité plus forte en descente : le saut paraît plus nerveux.
+	var gravity: float = _rising_gravity if velocity.y > 0.0 else _falling_gravity
+	velocity.y -= gravity * delta
 
-func _handle_jump() -> void:
-	var can_jump : bool = (_coyote_timer > 0.0) and not _is_jumping
-	if _jump_buffer > 0.0 and can_jump:
-		var is_high_jump : bool = Input.is_action_pressed("run")
-		velocity.y    = jump_velocity * (1.6 if is_high_jump else 1.0)
-		_jump_buffer  = 0.0
-		_coyote_timer = 0.0
-		_is_jumping   = true
-		jumped.emit()
 
-func _handle_movement(delta: float) -> void:
-	if _is_busy:
-		velocity.x = move_toward(velocity.x, 0, deceleration * delta)
-		velocity.z = move_toward(velocity.z, 0, deceleration * delta)
-		moved.emit(Vector3.ZERO, 0.0, false)
+# ─── Saut ────────────────────────────────────────────────────────
+
+func _try_to_jump() -> void:
+	var jump_was_requested: bool = _jump_buffer_left > 0.0
+	var is_allowed_to_jump: bool = _coyote_time_left > 0.0 and not _has_jumped
+	if not (jump_was_requested and is_allowed_to_jump):
 		return
 
-	var is_running   : bool  = Input.is_action_pressed("run")
-	var target_speed : float = run_speed if is_running else walk_speed
+	var is_high_jump: bool = Input.is_action_pressed("run")
+	velocity.y = _jump_velocity * (high_jump_multiplier if is_high_jump else 1.0)
 
-	var input_dir : Vector2 = Input.get_vector("move_left", "move_right", "move_forward", "move_back")
-	var cam_basis : Basis   = Basis(Vector3.UP, _cam_yaw)
-	var direction : Vector3 = (cam_basis * Vector3(input_dir.x, 0, input_dir.y)).normalized()
+	_jump_buffer_left = 0.0
+	_coyote_time_left = 0.0
+	_has_jumped = true
+	jumped.emit()
 
-	if direction.length() > 0.01:
-		var accel : float = acceleration if is_on_floor() else acceleration * 0.6
-		velocity.x = move_toward(velocity.x, direction.x * target_speed, accel * delta)
-		velocity.z = move_toward(velocity.z, direction.z * target_speed, accel * delta)
 
-		var target_angle : float = atan2(direction.x, direction.z)
-		mesh_pivot.rotation.y = lerp_angle(mesh_pivot.rotation.y, target_angle, rotation_speed * delta)
+# ─── Déplacement horizontal ──────────────────────────────────────
 
-		moved.emit(direction, Vector2(velocity.x, velocity.z).length(), is_running)
-	else:
-		velocity.x = move_toward(velocity.x, 0, deceleration * delta)
-		velocity.z = move_toward(velocity.z, 0, deceleration * delta)
-		moved.emit(Vector3.ZERO, 0.0, false)
+## Renard libre : accélère vers la direction demandée par le joueur.
+func _move_toward_input(delta: float) -> void:
+	var is_running: bool = Input.is_action_pressed("run")
+	var target_speed: float = run_speed if is_running else walk_speed
+	var direction: Vector3 = _get_input_direction()
 
-func _handle_actions() -> void:
-	if _is_busy or _is_jumping:
+	if direction == Vector3.ZERO:
+		_slow_down_to_stop(delta)
 		return
-	if Input.is_action_just_pressed("attack"):
-		_is_busy = true
-		attacked.emit()
-	# Saisir/manger ne passent PLUS par l'input direct :
-	# c'est l'interaction (F sur l'objet) qui les déclenche, via
-	# trigger_grab() / trigger_eat() appelés par les interactables.
 
-# ─── API publique ─────────────────────────
-func set_action_finished() -> void:
-	## Appelé par fox_animator quand une animation d'action est terminée
-	_is_busy = false
+	var current_acceleration: float = acceleration if is_on_floor() else acceleration * air_control
+	velocity.x = move_toward(velocity.x, direction.x * target_speed, current_acceleration * delta)
+	velocity.z = move_toward(velocity.z, direction.z * target_speed, current_acceleration * delta)
 
-func set_carrying(value: bool) -> void:
-	## Appelé par fox_animator pour synchroniser l'état de portage
-	_is_carrying = value
+	_turn_model_toward(direction, delta)
+	moved.emit(direction, _get_horizontal_speed(), is_running)
 
-func trigger_death() -> void:
-	## Appelé par le système de santé/combat
-	if _is_dead:
-		return
-	_is_dead  = true
-	_is_busy  = true
-	velocity  = Vector3.ZERO
-	died.emit()
 
-func notify_death_finished() -> void:
-	## Appelé par fox_animator quand l'animation de mort est terminée.
-	## Relaie pour l'UI (écran Game Over).
-	death_finished.emit()
+## Renard immobile, occupé ou mort : ralentit jusqu'à l'arrêt.
+func _slow_down_to_stop(delta: float) -> void:
+	velocity.x = move_toward(velocity.x, 0.0, deceleration * delta)
+	velocity.z = move_toward(velocity.z, 0.0, deceleration * delta)
+	moved.emit(Vector3.ZERO, _get_horizontal_speed(), false)
 
-func trigger_eat() -> void:
-	if _is_busy or _is_jumping or _is_dead:
-		return
-	_is_busy = true
-	ate.emit()
 
-func trigger_grab() -> void:
-	## Appelé par grabbable quand le renard interagit (F) avec un objet au sol.
-	## Ne fait rien si on porte déjà quelque chose, si occupé ou en l'air.
-	if _is_busy or _is_jumping or _is_dead or _is_carrying:
-		return
-	_is_busy = true
-	grabbed.emit()
+## Transforme les touches du joueur en direction dans le monde,
+## en tenant compte de l'orientation horizontale de la caméra.
+func _get_input_direction() -> Vector3:
+	var input: Vector2 = Input.get_vector("move_left", "move_right", "move_forward", "move_back")
+	# On utilise l'angle VISÉ par la caméra, pas sa rotation lissée :
+	# pendant que la caméra finit de tourner, « reculer » doit rester
+	# exactement opposé à la caméra, sinon le renard dévie et la caméra
+	# se remet à le suivre.
+	var camera_yaw: float = camera_arm.get_target_yaw() if camera_arm else 0.0
+	var camera_rotation: Basis = Basis(Vector3.UP, camera_yaw)
+	return (camera_rotation * Vector3(input.x, 0.0, input.y)).normalized()
 
-func trigger_place() -> void:
-	## Appelé par fox_interactor quand F est pressé et qu'un objet est porté.
-	if _is_busy or _is_jumping or _is_dead or not _is_carrying:
-		return
-	_is_busy = true
-	released.emit()
 
-func is_carrying() -> bool:
-	return _is_carrying
+## Tourne progressivement le modèle 3D vers la direction de déplacement.
+func _turn_model_toward(direction: Vector3, delta: float) -> void:
+	var target_angle: float = atan2(direction.x, direction.z)
+	_mesh_pivot.rotation.y = lerp_angle(_mesh_pivot.rotation.y, target_angle, turn_speed * delta)
 
-func can_grab() -> bool:
-	## Vrai si le renard peut soulever un objet maintenant.
-	return not _is_busy and not _is_jumping and not _is_dead and not _is_carrying
 
-func set_cam_yaw(yaw: float) -> void:
-	_cam_yaw = yaw
+func _get_horizontal_speed() -> float:
+	return Vector2(velocity.x, velocity.z).length()

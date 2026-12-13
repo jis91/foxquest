@@ -16,7 +16,7 @@
 [ext_resource type="Texture2D" uid="uid://p7rcc84vr7m0" path="res://assets/models/UI/heart_half.png" id="14_l3uou"]
 [ext_resource type="Texture2D" uid="uid://befj6lom1t441" path="res://assets/models/UI/heart_empty.png" id="15_b2dmp"]
 [ext_resource type="PackedScene" uid="uid://cgfqx3loni4ve" path="res://scenes/game_over.tscn" id="16_oxk3o"]
-[ext_resource type="PackedScene" uid="uid://pmxqpinyftu1" path="res://dummy.tscn" id="17_l3uou"]
+[ext_resource type="PackedScene" uid="uid://pmxqpinyftu1" path="res://scenes/dummy.tscn" id="17_l3uou"]
 
 [sub_resource type="BoxMesh" id="BoxMesh_i2pjl"]
 size = Vector3(100, 0.4, 100)
@@ -55,7 +55,9 @@ size = Vector3(4, 0.4, 4)
 
 [node name="Fox" parent="." groups=["player"] instance=ExtResource("2_n4c2o")]
 transform = Transform3D(0.8, 0, 0, 0, 0.8, 0, 0, 0, 0.8, 0, 1, 0)
-health_path = NodePath("Health")
+
+[node name="FoxCarrier" parent="Fox" index="8"]
+drop_distance = 2.5
 
 [node name="Sol" type="StaticBody3D" parent="."]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.2, 0)
@@ -66,9 +68,6 @@ surface_material_override/0 = SubResource("StandardMaterial3D_n4c2o")
 
 [node name="CollisionShape3D" type="CollisionShape3D" parent="Sol"]
 shape = SubResource("BoxShape3D_6afby")
-
-[node name="Key" parent="Sol" instance=ExtResource("11_nbo5w")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -10.32406, 0.88933104, 3.3546371)
 
 [node name="Soleil" type="DirectionalLight3D" parent="."]
 transform = Transform3D(0.8660254, -0.35355338, 0.35355338, 0, 0.70710677, 0.70710677, -0.5, -0.6123724, 0.6123724, 0, 0, 0)
@@ -138,10 +137,9 @@ heal_amount = 1
 
 [node name="Champignon" parent="." instance=ExtResource("10_p7d8n")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -28.101233, 0.3363366, 12.216136)
-mushroom_index = 3
 
 [node name="Key" parent="." instance=ExtResource("11_nbo5w")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6.668564, 0.68933105, 10.520074)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6.669, 0, 10.52)
 
 [node name="UI" type="CanvasLayer" parent="."]
 
@@ -165,16 +163,16 @@ offset_bottom = 40.0
 
 [node name="Champignon2" parent="." instance=ExtResource("10_p7d8n")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -22.076145, 0.3363366, 17.029476)
-mushroom_index = 3
+mushroom_variant = 1
 
 [node name="Champignon3" parent="." instance=ExtResource("10_p7d8n")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -20.761406, 0.3363366, 9.462287)
-mushroom_index = 2
+mushroom_variant = 2
 damage_amount = 2
 
 [node name="Champignon4" parent="." instance=ExtResource("10_p7d8n")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -13.180988, 0.3363366, 18.792513)
-mushroom_index = 1
+mushroom_variant = 3
 damage_amount = 2
 
 [node name="GameOver" parent="." instance=ExtResource("16_oxk3o")]
@@ -182,6 +180,7 @@ damage_amount = 2
 [node name="Dummy" parent="." instance=ExtResource("17_l3uou")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -9.090334, 1.1304035, 7.690301)
 
-[connection signal="death_finished" from="Fox" to="GameOver" method="on_player_death"]
+[connection signal="death_animation_finished" from="Fox/FoxAnimator" to="GameOver" method="on_player_death"]
 
 [editable path="Fox"]
+[editable path="Fox/MeshPivot/Fox2"]

@@ -1,7 +1,8 @@
-[gd_scene load_steps=10 format=4 uid="uid://c6xd077i5pva2"]
+[gd_scene load_steps=11 format=4 uid="uid://c6xd077i5pva2"]
 
 [ext_resource type="Script" uid="uid://dxb1q17re3yca" path="res://scripts/interactables/fruit.gd" id="2_xniv1"]
 [ext_resource type="Script" uid="uid://ylb7xve5ur75" path="res://scripts/interactables/interactable.gd" id="3_aq6lu"]
+[ext_resource type="Script" uid="uid://bc1dy2qapm37e" path="res://scripts/interactables/interaction_feedback.gd" id="3_u7b7d"]
 
 [sub_resource type="StandardMaterial3D" id="StandardMaterial3D_ad81g"]
 resource_name = "F44336"
@@ -118,10 +119,6 @@ skeleton = NodePath("")
 
 [node name="Interactable" type="Node3D" parent="."]
 script = ExtResource("3_aq6lu")
-interaction_label = "Manger"
-mesh_path = NodePath("../Cube_026_Cube")
-show_highlight = false
-show_icon = false
 
 [node name="DetectionArea" type="Area3D" parent="Interactable"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.36417016, 0)
@@ -131,8 +128,10 @@ collision_mask = 0
 [node name="CollisionShape3D" type="CollisionShape3D" parent="Interactable/DetectionArea"]
 shape = SubResource("SphereShape3D_3dmh2")
 
-[node name="IconPoint" type="Node3D" parent="Interactable"]
-transform = Transform3D(10, 0, 0, 0, 10, 0, 0, 0, 10, 0, 18, 0)
+[node name="InteractionFeedback" type="Node3D" parent="Interactable"]
+transform = Transform3D(10, 0, 0, 0, 10, 0, 0, 0, 10, 0, 18, 1.5)
+script = ExtResource("3_u7b7d")
+show_exclamation_mark = false
 
 [node name="CollisionShape3D" type="CollisionShape3D" parent="."]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.34094644, 0)

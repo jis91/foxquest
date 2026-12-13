@@ -78,3 +78,7 @@ func _on_menu_pressed() -> void:
 
 func _on_quit_pressed() -> void:
 	get_tree().quit()
+
+
+func _on_fox_animator_death_animation_finished() -> void:
+	pass # Replace with function body.
